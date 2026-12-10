@@ -1,0 +1,16 @@
+{
+ "_note": "ADMIN: epoch = real moment (WIB) when Requorion Year startYear begins (Astrax, day 1). Year changes always fall on a real Thursday 00:00 WIB, so epoch MUST be a Thursday at midnight WIB (checked on load). Current: Year 2302 begins Thu 5 Nov 2026 00:00 WIB (6 Nov 2026 is a Friday, so it is already Year 2302).",
+ "epoch": "2026-11-05T00:00:00+07:00",
+ "startYear": 2302,
+ "timezone": "Asia/Jakarta",
+ "months": [
+  "Astrax",
+  "Feb",
+  "Mar",
+  "Ril",
+  "Equilia",
+  "Augurian",
+  "Novarium"
+ ],
+ "yearStartsOn": "Thursday"
+}

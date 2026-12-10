@@ -1,0 +1,76 @@
+{
+ "id": {
+  "title": "Pertempuran Vahalaningrad",
+  "intro": [
+   {
+    "flag": true,
+    "who": "KOMANDAN",
+    "text": "Scorius adalah pasukan pemberontak. Ia sangat berbahaya bagi Requorion. Ekspansinya terlalu cepat, tuan."
+   },
+   {
+    "who": "MISI",
+    "text": "Bantu Galactic Empire menghancurkan Scorius di sekitar planet Vahalaningrad.\n\nKisah ini adalah pertempuran paling epik."
+   },
+   {
+    "who": "SITUASI",
+    "text": "Galactic Empire telah merebut Harlngad dan Saga, menguasai koridor Boron–Harlngad, serta merebut sektor utara Vahalaningrad dan Forward Scorius Bases 01–05. Lokasi: Vahalaningrad berada di Divisi 3 (Mintaka); peta lama mencatatnya sebagai Divisi 4. Namun Vahalaningrad tetap menjadi benteng utama Scorius.\n\nF = tambah pesawat (maks 3)\nL = laser naik level (maks 3)\nS = perisai"
+   }
+  ],
+  "waves": [
+   "GELOMBANG 1 — Pertahanan Luar",
+   "GELOMBANG 2 — Armada Pengepung",
+   "GELOMBANG 3 — Satelit Strategis",
+   "PERTEMPURAN AKHIR — Lord Kael Veyrion"
+  ],
+  "boss": "LORD KAEL VEYRION",
+  "win": "Armada Scorius runtuh di orbit Vahalaningrad dan jalur serangan balasan mereka terputus.",
+  "lose": "Armada Anda gugur di orbit Vahalaningrad, dan Scorius masih menguasai benteng utamanya.",
+  "disc": "Catatan: hasil resmi Perang Vahalaningrad belum diumumkan. Ini hanya hasil simulasi permainan.",
+  "score": "Skor",
+  "best": "Terbaik",
+  "again": "MAIN LAGI",
+  "next": "LANJUT",
+  "start": "MULAI PERTEMPURAN",
+  "skip": "LEWATI",
+  "fleet": "ARMADA",
+  "laser": "LASER",
+  "sat": "SATELIT"
+ },
+ "en": {
+  "title": "Battle of Vahalaningrad",
+  "intro": [
+   {
+    "flag": true,
+    "who": "COMMANDER",
+    "text": "Scorius is a rebel force. It is extremely dangerous to Requorion. Its expansion is too fast, sir."
+   },
+   {
+    "who": "MISSION",
+    "text": "Help Galactic Empire destroy Scorius around the planet Vahalaningrad.\n\nThis story is the most epic battle."
+   },
+   {
+    "who": "SITUATION",
+    "text": "Galactic Empire has seized Harlngad and Saga, taken the Boron–Harlngad corridor, and captured the northern sector of Vahalaningrad and Forward Scorius Bases 01–05. Location: Vahalaningrad lies in Division 3 (Mintaka); the old map listed it as Division 4. Yet Vahalaningrad remains Scorius’ main fortress.\n\nF = add a ship (max 3)\nL = laser level up (max 3)\nS = shield"
+   }
+  ],
+  "waves": [
+   "WAVE 1 — Outer Defense",
+   "WAVE 2 — Siege Fleet",
+   "WAVE 3 — Strategic Satellites",
+   "FINAL BATTLE — Lord Kael Veyrion"
+  ],
+  "boss": "LORD KAEL VEYRION",
+  "win": "The Scorius fleet collapses in orbit above Vahalaningrad and its counterattack route is cut off.",
+  "lose": "Your fleet falls in orbit above Vahalaningrad, and Scorius still holds its main fortress.",
+  "disc": "Note: the official outcome of the Vahalaningrad War has not been announced. This is only the result of a game simulation.",
+  "score": "Score",
+  "best": "Best",
+  "again": "PLAY AGAIN",
+  "next": "NEXT",
+  "start": "START BATTLE",
+  "skip": "SKIP",
+  "fleet": "FLEET",
+  "laser": "LASER",
+  "sat": "SATELLITES"
+ }
+}

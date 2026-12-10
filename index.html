@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Requorion — The Imperial Federation</title>
+<meta name="description" content="Portal resmi Requorion — The Imperial Federation. Satu Federasi, peradaban tak terbatas.">
+<meta name="theme-color" content="#07111F"><link rel="canonical" href="https://requorion-fdr-web.netlify.app/"><meta property="og:url" content="https://requorion-fdr-web.netlify.app/"><meta property="og:type" content="website"><meta property="og:title" content="Requorion — The Imperial Federation"><meta property="og:description" content="Beyond the Stars, Beyond the Frontier. Portal resmi Federasi Kekaisaran Requorion."><meta property="og:image" content="https://requorion-fdr-web.netlify.app/assets/images/og-image.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=Cormorant+Garamond:ital,wght@1,400&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="icon" href="assets/images/logo.png"><link rel="stylesheet" href="assets/css/style.css"><link rel="stylesheet" href="assets/css/heraldis.css"></head><body>
+<div id="loader"><img src="assets/images/logo.png" class="emb" alt="Requorion"><p>REQUORION</p></div>
+<svg width="0" height="0" style="position:absolute"><symbol id="emblem" viewBox="0 0 100 100"><g fill="none" stroke="#C6A45C" stroke-width="1.5"><circle cx="50" cy="50" r="46"/><path d="M50 6 58 42 94 50 58 58 50 94 42 58 6 50 42 42Z"/><path d="M19 19 46 46M81 19 54 46M19 81 46 54M81 81 54 54" stroke-width="1"/><circle cx="50" cy="50" r="6" fill="#C6A45C"/></g></symbol></svg>
+<canvas id="stars"></canvas>
+<header id="nav"><a href="#home" class="brand"><img src="assets/images/logo.png" class="emb sm" alt="Requorion"><span>REQUORION</span></a>
+<button id="burger" aria-label="Menu">☰</button>
+<nav id="menu"></nav><div class="lang"><button data-l="id">ID</button><button data-l="en">EN</button></div></header>
+<div id="ticker" hidden><span class="tk-l" id="tkl"></span><div class="tk-w"><div class="tk-t" id="tk"></div></div><button id="tkx" aria-label="Close">×</button></div>
+<main>
+<section id="home" class="hero"><video autoplay muted loop playsinline poster="assets/images/nebula-poster.jpg"><source src="assets/images/nebula.mp4" type="video/mp4"></video><div class="hero-in"><img src="assets/images/logo.png" class="emb big" alt="Requorion">
+<h1>REQUORION</h1><h2 data-i="sub"></h2><p class="motto" data-i="motto"></p><p class="tag" data-i="tag"></p>
+<div class="btns"><a class="btn" href="#overview" data-i="b1"></a><a class="btn ghost" href="#states" data-i="b2"></a></div></div></section>
+<section id="overview" class="wrap split"><div><h3 data-i="t_over"></h3><p class="decl" data-i="over_decl"></p></div><p data-i="over_txt"></p><figure class="palace"><img src="assets/images/palace-hall.jpg" alt="Imperial Palace Hall" loading="lazy"></figure></section>
+<section id="footage" class="wrap"><h3 data-i="t_foot"></h3><div class="carw"><div class="car" id="gal" tabindex="0"></div><button class="cb cp" id="gp" aria-label="Previous">‹</button><button class="cb cn" id="gn" aria-label="Next">›</button></div><p class="muted center" id="gc"></p></section>
+<section id="garden" class="wrap"><h3 data-i="t_garden"></h3><figure class="garden"><img src="assets/images/garden.jpg" alt="Taman Kekaisaran" loading="lazy"></figure></section>
+<section id="government" class="wrap"><h3 data-i="t_gov"></h3><div id="gov"></div></section>
+<section id="divisions"><h3 class="wrap" data-i="t_div"></h3><p class="wrap muted" data-i="divnote" style="padding-top:0;padding-bottom:1.5rem"></p><div id="divs"></div></section>
+<section id="map" class="wrap"><h3 data-i="t_map"></h3><div id="galmap"></div><p id="mapinfo" class="muted"></p></section>
+<section id="states" class="wrap"><h3 data-i="t_states"></h3><p id="cnt" class="muted"></p><div id="fl"></div><input id="qs" type="search" data-p="search"><div id="cards"></div></section>
+<section id="news" class="wrap"><h3 data-i="t_news"></h3><div id="nf"></div><div class="nbar"><select id="nc"></select><input id="nq" type="search" data-p="search"></div><div id="newslist"></div><p class="center"><button id="nm" class="btn" hidden></button></p></section>
+<section id="games" class="wrap"><h3 data-i="t_games"></h3><div id="gamelist"></div></section>
+<section id="archive" class="wrap split"><div><h3 data-i="t_arch"></h3><div id="af"></div><input id="qa" type="search" data-p="search"><ul id="arch"></ul></div>
+<div><h3 data-i="t_cal"></h3><div id="cal"></div></div></section>
+<section id="join" class="wrap center"><h3 data-i="t_join"></h3><p data-i="join_txt"></p><div class="btns"><a class="btn" href="https://chat.whatsapp.com/DoE0SDd5gABDEC09xpl5Es?s=cl&p=a&iam=2" target="_blank" rel="noopener" data-i="b_join"></a><a class="btn ghost" href="pages/join.html" data-i="b_qr"></a></div></section>
+</main>
+<footer><img src="assets/images/logo.png" class="emb sm" alt="Requorion"><p class="decl" data-i="motto"></p><p class="muted" data-i="foot"></p><p><a class="btn ghost" href="pages/games.html" data-i="b_quiz"></a></p></footer>
+<script src="assets/js/util.js"></script><script src="assets/js/huangdi.js"></script><script src="assets/js/app.js"></script><script src="assets/js/heraldis.js"></script></body></html>
