@@ -1,0 +1,47 @@
+/* Modul ekonomi — memakai variabel dari style.css (--gold, --silver, --bg) */
+.eco-card{margin-top:3rem}
+.eco-h{margin-bottom:1rem}
+.eco-box,.eco-card .eco-figs,.eco-card .eco-health,.eco-card .eco-ind{background:rgba(255,255,255,.04);border:1px solid rgba(198,164,92,.28)}
+.eco-figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1rem;padding:1.1rem;border-radius:6px}
+.eco-figs small,.eco-sum small{display:block;color:#8FA3BF;font-size:.8rem;line-height:1.35}
+.eco-figs b,.eco-sum b{display:block;font:600 1.45rem Cinzel,serif;color:var(--gold);line-height:1.3}
+.eco-health{margin-top:1rem;padding:1rem 1.1rem;border-radius:6px}
+.eco-hl{display:flex;justify-content:space-between;gap:1rem;margin-bottom:.7rem;flex-wrap:wrap}
+.eco-hl span{color:#8FA3BF;font-size:.85rem}
+.hwrap{position:relative;padding:4px 0}
+.hbar{position:relative;display:flex;height:14px;border-radius:3px;overflow:hidden}
+.hbar i{flex:1}
+.hmask{position:absolute;top:0;right:0;bottom:0;background:rgba(7,17,31,.82)}
+.hmark{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff}
+.eco-ind{list-style:none;margin:1rem 0 0;padding:.4rem 1.1rem;border-radius:6px}
+.eco-ind li{display:flex;justify-content:space-between;gap:1rem;padding:.45rem 0;border-top:1px solid rgba(198,164,92,.14);font-size:.92rem}
+.eco-ind li:first-child{border-top:0}
+.eco-ind em{font-style:normal;white-space:nowrap}
+.eco-ind .good{color:#2FBF71}.eco-ind .bad{color:#E0614F}.eco-ind .normal{color:#8FA3BF}
+.eco-foot{margin-top:.8rem;font-size:.85rem}
+
+/* halaman Ekonomi Federasi */
+.eco-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:1rem;margin:1.5rem 0;text-align:left}
+.eco-sum>div{background:rgba(255,255,255,.04);border:1px solid rgba(198,164,92,.28);border-radius:6px;padding:1rem 1.1rem}
+.eco-warn{border:1px solid rgba(230,194,41,.5);background:rgba(230,194,41,.08);border-radius:6px;padding:.8rem 1rem;text-align:left;font-size:.9rem;margin-bottom:1rem}
+.eco-ctl{display:flex;flex-wrap:wrap;gap:.6rem;margin:1rem 0;text-align:left}
+.eco-ctl input,.eco-ctl select{background:var(--bg);color:var(--silver);border:1px solid rgba(198,164,92,.4);border-radius:4px;padding:.55rem .7rem;font:inherit;font-size:.9rem}
+.eco-ctl input{flex:1 1 220px}
+.eco-head,.eco-row{display:grid;grid-template-columns:minmax(150px,1.3fr) .6fr 1fr 1fr 1.4fr;gap:1rem;align-items:center;text-align:left}
+.eco-head{padding:.5rem 1rem;color:#8FA3BF;font-size:.78rem}
+.eco-row{padding:.8rem 1rem;border-top:1px solid rgba(198,164,92,.16);color:var(--silver);text-decoration:none}
+.eco-row:hover{background:rgba(198,164,92,.07)}
+.eco-row .n small{display:block;color:#8FA3BF;font-size:.72rem;letter-spacing:.12em}
+.eco-row .h{display:grid;gap:.25rem}
+.eco-row .h span{font-size:.82rem}
+#eco-list{border:1px solid rgba(198,164,92,.28);border-radius:6px;background:rgba(255,255,255,.03)}
+.eco-hist{list-style:none;padding:0;margin:.6rem 0 0;text-align:left;font-size:.9rem}
+.eco-hist li{padding:.5rem 0;border-top:1px solid rgba(198,164,92,.14)}
+.eco-hist time{color:#8FA3BF;margin-right:.6rem}
+.eco-empty{padding:1.5rem;color:#8FA3BF}
+@media (max-width:760px){
+  .eco-head{display:none}
+  .eco-row{grid-template-columns:1fr 1fr;gap:.4rem 1rem}
+  .eco-row .n,.eco-row .h{grid-column:1/-1}
+  .eco-row>span[data-k]::before{content:attr(data-k);display:block;color:#8FA3BF;font-size:.72rem}
+}

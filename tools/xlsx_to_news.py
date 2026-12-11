@@ -6,7 +6,7 @@ import sys,json,os,re,datetime,openpyxl,warnings
 warnings.filterwarnings('ignore')
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));DATA=os.path.join(ROOT,'assets','data','data.json')
 CAT={'pengumuman kekaisaran':'announcement','keputusan pemerintah':'government','penemuan ilmiah':'science','berita ilmiah':'science','perkembangan diplomatik':'diplomacy','kemajuan peradaban':'civilization',
-'berita negara':'statenews','arsip negara':'statearchive','doktrin negara':'doctrine',
+'berita ekonomi':'economy','economy':'economy','berita negara':'statenews','arsip negara':'statearchive','doktrin negara':'doctrine',
 'announcement':'announcement','government':'government','science':'science','diplomacy':'diplomacy','civilization':'civilization','statenews':'statenews','statearchive':'statearchive','doctrine':'doctrine'}
 MON=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des']
 norm=lambda x:re.sub(r'[^a-z0-9]','',x.lower())

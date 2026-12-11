@@ -1,0 +1,27 @@
+{
+ "currency": "Tael Emas",
+ "updated": "",
+ "baseIncome": null,
+ "provisionalBaseIncome": 25000,
+ "inflation": {"on": false, "rate": 0},
+ "inflationHistory": [],
+ "model": {
+  "indicators": [
+   {"id": "industry", "good": 15, "bad": -10},
+   {"id": "trade", "good": 12, "bad": -10},
+   {"id": "infra", "good": 10, "bad": -8},
+   {"id": "hr", "good": 8, "bad": -7},
+   {"id": "stability", "good": 5, "bad": -10},
+   {"id": "external", "good": 10, "bad": -15}
+  ],
+  "health": {"base": 70, "adjWeight": 0.5, "inflationWeight": 0.5},
+  "bands": [
+   {"min": 80, "id": "prosperity", "color": "#2FBF71"},
+   {"min": 60, "id": "stable", "color": "#9AD14F"},
+   {"min": 40, "id": "warning", "color": "#E6C229"},
+   {"min": 20, "id": "recession", "color": "#F28C28"},
+   {"min": 0, "id": "depression", "color": "#D63B3B"}
+  ]
+ },
+ "assessments": {}
+}
