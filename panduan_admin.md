@@ -30,3 +30,13 @@ Semua teks ada di `assets/data/scorius.json` (id dan en).
 
 ## 7. Perlu diganti sebelum/sesudah domain final
 Tag pratinjau tautan (`og:image`) di `index.html` sebaiknya memakai alamat lengkap, misalnya `https://requorion-fdr-web.netlify.app/assets/images/og-image.jpg` (sudah diisi).
+
+## 8. Ekonomi Federasi (inflasi, pendapatan nasional, kesehatan ekonomi)
+Data ada di `assets/data/economy.json`; jangan diedit tangan, perbarui lewat Excel.
+1. Pertama kali: `python tools/xlsx_to_economy.py --template` → membuat `Ekonomi_Requorion.xlsx` berisi semua negara (nilai awal NORMAL).
+2. Sheet **Pengaturan**: Inflasi aktif (YA/TIDAK), Tarif inflasi (%), Pendapatan dasar (Tael Emas per tahun; kosongkan sampai polling selesai, lalu isi angka finalnya), Tanggal dan Catatan perubahan.
+3. Sheet **Penilaian**: pilih BAIK / NORMAL / BURUK untuk enam indikator tiap negara (kosong = NORMAL).
+4. Jalankan: `python tools/xlsx_to_economy.py Ekonomi_Requorion.xlsx` → memperbarui `economy.json`. Perubahan inflasi tercatat otomatis di riwayat. Jangan hapus `economy.json` karena riwayat tersimpan di sana.
+5. Menonaktifkan inflasi (TIDAK) memakai 0% tanpa menghapus tarif tersimpan. Inflasi berlaku sama untuk semua negara.
+6. Rumus: Nominal = Dasar × (1 + penyesuaian/100); Riil = Nominal / (1 + inflasi/100); Indeks = 70 + penyesuaian×0,5 − inflasi×0,5 (0–100). Bobot dan batas status ada di `economy.json` → `model`.
+7. Berita ekonomi: kategori baru **Berita Ekonomi** bisa dipakai di kolom Kategori `Template_Berita_Requorion.xlsx`.
