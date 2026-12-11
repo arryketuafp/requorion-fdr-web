@@ -8,13 +8,15 @@ const Econ = (() => {
       ind: { industry: 'Industri & Produksi', trade: 'Perdagangan & Investasi', infra: 'Infrastruktur & Teknologi', hr: 'SDM & Produktivitas', stability: 'Stabilitas Nasional', external: 'Kondisi Eksternal' },
       cond: { good: 'Baik', normal: 'Normal', bad: 'Buruk' },
       st: { prosperity: 'Kemakmuran', stable: 'Stabil', warning: 'Waspada', recession: 'Resesi', depression: 'Depresi' },
-      t: { eco: 'Ekonomi', nominal: 'Pendapatan nominal', real: 'Pendapatan riil', adj: 'Penyesuaian ekonomi', health: 'Kesehatan ekonomi', per: 'per tahun', infOn: 'Inflasi global', infOff: 'Inflasi global nonaktif (0%)', provisional: 'Pendapatan dasar belum ditetapkan; angka memakai nilai sementara', note: 'Catatan', ind: 'Indikator' }
+      t: { eco: 'Ekonomi', nominal: 'Pendapatan nominal', real: 'Pendapatan riil', adj: 'Penyesuaian ekonomi', health: 'Kesehatan ekonomi', per: 'per tahun', infOn: 'Inflasi global', infOff: 'Inflasi global nonaktif (0%)', provisional: 'Pendapatan dasar belum ditetapkan; angka memakai nilai sementara', note: 'Catatan', ind: 'Indikator', sat: 'Kepuasan terhadap Federasi', satNone: 'Belum dinilai' },
+      sat: ['Sangat tidak puas', 'Kurang puas', 'Netral', 'Puas', 'Sangat puas']
     },
     en: {
       ind: { industry: 'Industry & Production', trade: 'Trade & Investment', infra: 'Infrastructure & Technology', hr: 'Human Resources & Productivity', stability: 'National Stability', external: 'External Conditions' },
       cond: { good: 'Good', normal: 'Normal', bad: 'Bad' },
       st: { prosperity: 'Prosperity', stable: 'Stable', warning: 'Warning', recession: 'Recession', depression: 'Depression' },
-      t: { eco: 'Economy', nominal: 'Nominal income', real: 'Real income', adj: 'Economic adjustment', health: 'Economic health', per: 'per year', infOn: 'Global inflation', infOff: 'Global inflation is off (0%)', provisional: 'Base income is not set yet; figures use a provisional value', note: 'Note', ind: 'Indicator' }
+      t: { eco: 'Economy', nominal: 'Nominal income', real: 'Real income', adj: 'Economic adjustment', health: 'Economic health', per: 'per year', infOn: 'Global inflation', infOff: 'Global inflation is off (0%)', provisional: 'Base income is not set yet; figures use a provisional value', note: 'Note', ind: 'Indicator', sat: 'Satisfaction with the Federation', satNone: 'Not rated yet' },
+      sat: ['Very dissatisfied', 'Dissatisfied', 'Neutral', 'Satisfied', 'Very satisfied']
     }
   };
   const e = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -45,7 +47,19 @@ const Econ = (() => {
     const nominal = B * (1 + adj / 100);
     const real = nominal / (1 + I / 100);
     const index = clamp(Math.round(h.base + adj * h.adjWeight - I * h.inflationWeight), 0, 100);
-    return { rows, adj, nominal, real, index, status: band(E, index), note: a.note || '' };
+    const sat = a.sat === null || a.sat === undefined || a.sat === '' ? null : clamp(Number(a.sat), 0, 100);
+    return { rows, adj, nominal, real, index, status: band(E, index), note: a.note || '', sat };
+  }
+
+  // Indeks Kepuasan Federasi (0-100): diisi admin per negara; indeks federasi = rata-rata negara yang sudah dinilai.
+  const satIdx = v => (v >= 80 ? 4 : v >= 60 ? 3 : v >= 40 ? 2 : v >= 20 ? 1 : 0);
+  const satLabel = (v, L) => LB[L === 'en' ? 'en' : 'id'].sat[satIdx(v)];
+  function satAvg(E, ids) {
+    const v = ids.map(i => (E.assessments || {})[i]).filter(a => a && a.sat !== null && a.sat !== undefined).map(a => Number(a.sat));
+    return { n: v.length, avg: v.length ? Math.round(v.reduce((t, x) => t + x, 0) / v.length) : null };
+  }
+  function satBar(v, L) {
+    return `<div class="hwrap sat" role="img" aria-label="${v}/100 — ${e(satLabel(v, L))}"><div class="hbar sbar"><span class="sfill" style="width:${v}%"></span></div><b class="hmark" style="left:${v}%"></b></div>`;
   }
 
   // Bilah status horizontal: spektrum merah→hijau, bagian di kanan indeks digelapkan.
@@ -68,11 +82,12 @@ const Econ = (() => {
         <div><small>${t.adj}</small><b>${pct(c.adj)}</b></div>
       </div>
       <div class="eco-health"><div class="eco-hl"><span>${t.health}</span><b style="color:${c.status.color}">${c.index} · ${e(LB[L].st[c.status.id])}</b></div>${bar(E, c.index, L)}</div>
+      ${c.sat === null ? '' : `<div class="eco-health"><div class="eco-hl"><span>${t.sat}</span><b>${c.sat} · ${e(satLabel(c.sat, L))}</b></div>${satBar(c.sat, L)}</div>`}
       <ul class="eco-ind">${c.rows.map(r => `<li><span>${e(LB[L].ind[r.id])}</span><em class="${r.cond}">${LB[L].cond[r.cond]}${r.pts ? ' ' + pct(r.pts) : ''}</em></li>`).join('')}</ul>
       ${c.note ? `<p class="muted">${t.note}: ${e(c.note)}</p>` : ''}
       <p class="muted eco-foot">${e(inf)}.${b.provisional ? ' ' + t.provisional + '.' : ''}</p></section>`;
   }
 
-  return { LB, calc, bar, card, band, bands, infl, base, num, pct, e };
+  return { LB, calc, bar, card, band, bands, infl, base, num, pct, e, satLabel, satAvg, satBar };
 })();
 if (typeof module !== 'undefined') module.exports = Econ;

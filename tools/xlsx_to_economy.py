@@ -2,6 +2,9 @@
 """Ekonomi Requorion: Excel <-> assets/data/economy.json
   python tools/xlsx_to_economy.py --template              buat Ekonomi_Requorion.xlsx (semua negara, isi awal NORMAL)
   python tools/xlsx_to_economy.py Ekonomi_Requorion.xlsx  baca Excel, perbarui economy.json
+  python tools/xlsx_to_economy.py Ekonomi_Requorion.xlsx --sql   ... dan buat supabase/seed_ekonomi.sql (impor awal ke database dashboard)
+Catatan: bila dashboard admin sudah dipakai, DATA UTAMA ada di database; economy.json hanya cadangan (dipakai situs bila server tidak terjangkau).
+Kunci negara = ID negara (RQ-XXX-0000) dari data.json.
 Sheet 'Pengaturan': inflasi aktif (YA/TIDAK), tarif inflasi (%), pendapatan dasar (Tael Emas/tahun), tanggal & catatan perubahan.
 Sheet 'Penilaian' : satu baris per negara, enam indikator BAIK / NORMAL / BURUK (kosong = NORMAL).
 Riwayat inflasi dicatat otomatis di economy.json setiap kali ON/OFF atau tarif berubah. Jangan hapus economy.json.
@@ -89,12 +92,12 @@ def make_template():
     ws.column_dimensions['C'].width = 110
 
     wp = wb.create_sheet('Penilaian')
-    wp.append(['Negara', 'Divisi'] + IND_HEAD + ['Catatan'])
+    wp.append(['Negara', 'Divisi'] + IND_HEAD + ['Catatan', 'Kepuasan (0-100)'])
     for c in wp[1]:
         c.font, c.fill, c.alignment = head, fill, Alignment(wrap_text=True, vertical='center')
     order = {'alnitak': 0, 'alnilam': 1, 'mintaka': 2}
     for s in sorted(states, key=lambda s: (order.get(s['div'], 9), s['name'].lower())):
-        wp.append([s['name'], s['div']] + ['NORMAL'] * 6 + [None])
+        wp.append([s['name'], s['div']] + ['NORMAL'] * 6 + [None, None])
     dv2 = DataValidation(type='list', formula1='"BAIK,NORMAL,BURUK"', allow_blank=True)
     wp.add_data_validation(dv2)
     dv2.add(f'C2:H{wp.max_row}')
@@ -104,6 +107,10 @@ def make_template():
     for col in 'CDEFGH':
         wp.column_dimensions[col].width = 18
     wp.column_dimensions['I'].width = 50
+    wp.column_dimensions['J'].width = 18
+    dv3 = DataValidation(type='whole', operator='between', formula1='0', formula2='100', allow_blank=True)
+    wp.add_data_validation(dv3)
+    dv3.add(f'J2:J{wp.max_row}')
     wp.row_dimensions[1].height = 34
     wb.save(TEMPLATE)
     print(f'Template dibuat: {TEMPLATE} ({len(states)} negara).')
@@ -114,7 +121,7 @@ def convert(path):
     sl = slugs(states)
     by_key = {}
     for s, sg in zip(states, sl):
-        by_key.setdefault(re.sub(r'[^a-z0-9]', '', s['name'].lower()), []).append((s['div'], sg))
+        by_key.setdefault(re.sub(r'[^a-z0-9]', '', s['name'].lower()), []).append((s['div'], s.get('id') or sg))
     eco = json.load(open(ECO, encoding='utf-8')) if os.path.exists(ECO) else {}
     prev = eco.get('inflation', {'on': False, 'rate': 0})
     wb = openpyxl.load_workbook(path, data_only=True)
@@ -145,7 +152,7 @@ def convert(path):
     # --- Penilaian
     assess = {}
     for i, r in enumerate(wb['Penilaian'].iter_rows(min_row=2, values_only=True), start=2):
-        r = list(r) + [None] * 9
+        r = list(r) + [None] * 10
         name, div = txt(r[0]), txt(r[1]).lower()
         if not name:
             continue
@@ -163,10 +170,22 @@ def convert(path):
                 c = 'normal'
             vals.append(c)
         n = txt(r[8])
-        if any(v != 'normal' for v in vals) or n:
+        sat = None
+        if txt(r[9]) != '':
+            try:
+                sat = number(r[9])
+                if sat is None or not 0 <= sat <= 100:
+                    raise ValueError
+                sat = int(round(sat))
+            except ValueError:
+                warn.append(f'baris {i}: kepuasan "{txt(r[9])}" harus 0–100, diabaikan')
+                sat = None
+        if any(v != 'normal' for v in vals) or n or sat is not None:
             e = dict(zip(IND, vals))
             if n:
                 e['note'] = n
+            if sat is not None:
+                e['sat'] = sat
             assess[cands[0][1]] = e
 
     model = eco.get('model')
@@ -182,6 +201,30 @@ def convert(path):
           f'pendapatan dasar {"belum ditetapkan" if base is None else base}, {len(assess)} negara dinilai di luar NORMAL, {len(hist)} entri riwayat.')
     for w in warn:
         print('PERINGATAN', w)
+    if '--sql' in sys.argv:
+        write_sql(out)
+
+
+def write_sql(out):
+    q = lambda v: "'" + str(v).replace("'", "''") + "'"
+    lines = ['-- Dibuat oleh tools/xlsx_to_economy.py --sql. Jalankan di Supabase SQL Editor (impor awal data ekonomi).',
+             'update public.rfas_settings set base_income = %s, infl_on = %s, infl_rate = %s, updated_label = %s, updated_at = now() where id = 1;' % (
+                 'null' if out['baseIncome'] is None else out['baseIncome'], 'true' if out['inflation']['on'] else 'false', out['inflation']['rate'], q(out['updated']))]
+    rows = []
+    for cid, a in sorted(out['assessments'].items()):
+        if not re.fullmatch(r'RQ-[A-Z0-9]{3}-\d{4}', cid):
+            print('PERINGATAN: dilewati dari SQL (bukan ID negara):', cid)
+            continue
+        sat = a.get('sat')
+        rows.append('  (%s,%s,%s,%s,%s,%s,%s,%s,%s)' % (q(cid), *[q(a[k]) for k in IND], q(a.get('note', '')), 'null' if sat is None else sat))
+    if rows:
+        lines.append('insert into public.rfas_assessments (country_id, industry, trade, infra, hr, stability, ext, note, satisfaction) values\n' + ',\n'.join(rows)
+                     + '\non conflict (country_id) do update set industry = excluded.industry, trade = excluded.trade, infra = excluded.infra, hr = excluded.hr,\n'
+                     '  stability = excluded.stability, ext = excluded.ext, note = excluded.note, satisfaction = excluded.satisfaction, updated_at = now();')
+    path = os.path.join(ROOT, 'supabase', 'seed_ekonomi.sql')
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    open(path, 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
+    print('SQL ditulis ke supabase/seed_ekonomi.sql')
 
 
 if __name__ == '__main__':

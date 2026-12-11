@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s),COL={alnitak:'#C6A45C',alnilam:'#4A83C5',mintaka:'#B3283A'},IDS=['home','overview','government','divisions','states','news','archive','games','join'];
 const popOf=s=>typeof s.pop==='number'&&Huangdi.cfg&&D.growth?s.pop+D.growth.perYear*Math.max(0,Huangdi.now().year-D.growth.baseYear):s.pop;let YR=null,T,D,L=localStorage.getItem('lang')||(navigator.language.startsWith('id')?'id':'en');
-Promise.all([fetch('assets/data/i18n.json').then(r=>r.json()),fetch('assets/data/data.json').then(r=>r.json()),Huangdi.load('')]).then(([t,d])=>{T=t;D=d;render();setTimeout(()=>$('#loader').classList.add('off'),700)}).catch(()=>$('#loader').textContent='Serve via a web server / GitHub Pages');
+Promise.all([fetch('assets/data/i18n.json').then(r=>r.json()),Rfas.siteData('assets/data/data.json'),Huangdi.load('')]).then(([t,d])=>{T=t;D=d;render();setTimeout(()=>$('#loader').classList.add('off'),700)}).catch(()=>$('#loader').textContent='Serve via a web server / GitHub Pages');
 function render(){const t=T[L];document.documentElement.lang=L;localStorage.setItem('lang',L);
 document.querySelectorAll('[data-i]').forEach(e=>e.textContent=t[e.dataset.i]);document.querySelectorAll('[data-p]').forEach(e=>e.placeholder=t[e.dataset.p]);
 document.querySelectorAll('.lang button').forEach(b=>b.classList.toggle('on',b.dataset.l===L));
@@ -39,8 +39,11 @@ $('#nc').onchange=e=>{NC=e.target.value;NP=6;news()};$('#nq').oninput=()=>{NP=6;
 let AF='all';
 function arch(){const q=$('#qa').value.toLowerCase(),t=T[L],id=L==='id';
 $('#af').innerHTML=['all',...Object.keys(t.cats)].map(k=>`<button data-a="${k}" class="${k===AF?'on':''}">${k==='all'?(id?'SEMUA':'ALL'):t.cats[k]}</button>`).join('');
-$('#arch').innerHTML=D.archive.filter(a=>(AF==='all'||a.cat===AF)&&JSON.stringify(a).toLowerCase().includes(q)).map(a=>`<li><small>${t.cats[a.cat]}${a.num?' · '+a.num:''}${a.date?' · '+a.date:''}</small><b>${a[L][0]}</b><p>${a[L][1]}</p><a class="btn" href="${a.file}" target="_blank" rel="noopener">${t.open}</a></li>`).join('')}
-document.addEventListener('click',e=>{if(e.target.dataset.a){AF=e.target.dataset.a;arch()}});
+$('#arch').innerHTML=D.archive.filter(a=>(AF==='all'||a.cat===AF)&&JSON.stringify(a).toLowerCase().includes(q)).map(a=>`<li><small>${t.cats[a.cat]}${a.num?' · '+a.num:''}${a.date?' · '+a.date:''}</small><b>${a[L][0]}</b><p>${a[L][1]}</p>${a.text?`<button class="btn" data-read="${esc(a.file)}">${L==='id'?'BACA':'READ'}</button>`:`<a class="btn" href="${a.file}" target="_blank" rel="noopener">${t.open}</a>`}</li>`).join('')}
+document.addEventListener('click',e=>{if(e.target.dataset.a){AF=e.target.dataset.a;arch()}if(e.target.dataset.read)readDoc(e.target.dataset.read)});
+function readDoc(f){const a=D.archive.find(x=>x.file===f);if(!a||!a.text)return;const o=document.createElement('div');o.className='rd';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('data-lenis-prevent','');
+o.innerHTML=`<div class="rd-box"><button class="rd-x" aria-label="${L==='id'?'TUTUP':'CLOSE'}">×</button><small>${esc(T[L].cats[a.cat])}${a.date?' · '+esc(a.date):''}</small><h3>${esc(a[L][0])}</h3><div class="rd-t">${esc(a.text[L==='id'?0:1])}</div></div>`;
+const close=()=>{o.remove();document.removeEventListener('keydown',k)};const k=e=>{if(e.key==='Escape')close()};o.addEventListener('click',e=>{if(e.target===o||e.target.className==='rd-x')close()});document.addEventListener('keydown',k);document.body.appendChild(o);o.querySelector('.rd-x').focus()}
 function cal(){const el=$('#cal');if(!(Huangdi.cfg)){Huangdi.load('').then(cal).catch(()=>{});return}
 const n=Huangdi.now(),id=L==='id';el.style.display='block';el.innerHTML=`<div style="text-align:center"><div style="font:400 5rem/1 Cinzel;color:var(--gold)">${n.day}</div><div style="font:1.1rem Cinzel;letter-spacing:.15em">${Huangdi.cfg.months[n.month]} · ${id?'Tahun':'Year'} ${n.year.toLocaleString(id?'id-ID':'en-US')}</div><p class="muted">${String(n.h).padStart(2,'0')}:${String(n.mi).padStart(2,'0')}</p><a class="btn" href="pages/calendar.html">${id?'BUKA KALENDER HUANGDI':'OPEN HUANGDI CALENDAR'}</a></div>`}
 setInterval(()=>{if(Huangdi.cfg&&T){cal();const y=Huangdi.now().year;if(y!==YR){YR=y;states()}}},20000);

@@ -1,0 +1,75 @@
+/* Glassboard Cyber-UI — panel kaca + aksen HUD, di atas palet Requorion (navy · emas · biru). Dimuat setelah style.css. */
+:root {
+  --g-bg: rgba(12, 26, 50, .58);
+  --g-line: rgba(198, 164, 92, .30);
+  --g-line-hi: rgba(198, 164, 92, .65);
+  --g-blur: blur(12px) saturate(140%);
+  --mono: ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace;
+}
+
+/* Latar: grid halus + cahaya biru/emas di sudut. Berada di belakang seluruh isi halaman. */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(900px 520px at 88% -8%, rgba(74, 131, 197, .13), transparent 62%),
+    radial-gradient(700px 520px at -6% 104%, rgba(198, 164, 92, .08), transparent 62%),
+    linear-gradient(rgba(130, 170, 230, .04) 1px, transparent 1px) 0 0 / 46px 46px,
+    linear-gradient(90deg, rgba(130, 170, 230, .04) 1px, transparent 1px) 0 0 / 46px 46px;
+}
+
+/* Panel kaca: kartu negara, kartu ringkasan ekonomi, daftar, modal arsip.
+   Bracket sudut emas digambar dengan gradien; sorotan mengikuti kursor lewat --mx/--my (diisi fx.js). */
+.card, .eco-sum > div, .eco-figs, .eco-health, .eco-ind, #eco-list, .eco-warn, .rd-box {
+  --br: var(--g-line-hi);
+  position: relative;
+  background-color: var(--g-bg);
+  background-image:
+    radial-gradient(260px circle at var(--mx, -999px) var(--my, -999px), rgba(120, 180, 255, .13), transparent 70%),
+    linear-gradient(var(--br), var(--br)), linear-gradient(var(--br), var(--br)),
+    linear-gradient(var(--br), var(--br)), linear-gradient(var(--br), var(--br)),
+    linear-gradient(var(--br), var(--br)), linear-gradient(var(--br), var(--br)),
+    linear-gradient(var(--br), var(--br)), linear-gradient(var(--br), var(--br));
+  background-repeat: no-repeat;
+  background-position: 0 0, 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%;
+  background-size: 100% 100%, 14px 1px, 1px 14px, 14px 1px, 1px 14px, 14px 1px, 1px 14px, 14px 1px, 1px 14px;
+  -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur);
+  border: 1px solid var(--g-line); border-radius: 2px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07), 0 10px 32px rgba(0, 0, 0, .30);
+  transition: border-color .25s, box-shadow .25s;
+}
+.card { border-left: 3px solid var(--c, var(--gold)); }
+.card:hover, .eco-sum > div:hover { border-color: var(--g-line-hi); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 14px 40px rgba(0, 0, 0, .4); }
+.card:hover { border-left-color: var(--c, var(--gold)); }
+.eco-sum > div small:first-child { font-family: var(--mono); letter-spacing: .06em; text-transform: uppercase; font-size: .68rem; }
+.eco-head { font-family: var(--mono); letter-spacing: .1em; }
+.eco-row:hover { background: rgba(120, 180, 255, .07); }
+#eco-list { overflow: hidden; }
+
+/* Meter kepuasan (satu warna biru, supaya tidak tertukar dengan bilah kesehatan lima warna) */
+.sbar { background: rgba(255, 255, 255, .08); }
+.sfill { display: block; height: 100%; background: linear-gradient(90deg, #2c6fb3, #6cc4ff); }
+.satline { font-size: .75rem; color: #8FA3BF; }
+
+/* Pembaca arsip (tombol BACA) */
+.rd { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; padding: 4vw; background: rgba(3, 8, 18, .74);
+      -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: rdin .25s ease; }
+.rd-box { width: min(760px, 100%); max-height: 86vh; overflow: auto; padding: 2rem 2rem 1.6rem; --br: var(--gold); }
+.rd-box small { font-family: var(--mono); letter-spacing: .1em; text-transform: uppercase; color: #8FA3BF; }
+.rd-box h3 { margin: .4rem 2rem 1rem 0; }
+.rd-t { white-space: pre-wrap; line-height: 1.75; color: var(--silver); }
+.rd-x { position: absolute; top: .6rem; right: .8rem; background: none; border: 0; color: var(--gold); font-size: 1.8rem; line-height: 1; cursor: pointer; }
+@keyframes rdin { from { opacity: 0 } to { opacity: 1 } }
+
+/* Lottie dekoratif di dalam section (pelan, tidak mengganggu bacaan) */
+section.has-lot { position: relative; isolation: isolate; }
+.lot { position: absolute; z-index: -1; width: min(48vw, 540px); aspect-ratio: 1; opacity: .2; pointer-events: none; top: 50%; transform: translateY(-50%); }
+.lot.r { right: -8%; } .lot.l { left: -8%; }
+@media (max-width: 800px) { .lot { width: 74vw; opacity: .14; } }
+@media (prefers-reduced-motion: reduce) { .lot { display: none; } .rd { animation: none; } }
+
+/* Lenis */
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+.lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
+.lenis.lenis-stopped { overflow: clip; }
+.lenis.lenis-smooth iframe { pointer-events: none; }

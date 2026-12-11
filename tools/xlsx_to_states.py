@@ -15,7 +15,7 @@ def main(path):
             if r[0] and str(r[0]).strip():
                 n=RENAME.get(str(r[0]).strip(),str(r[0]).strip());p=r[2];p=int(p) if isinstance(p,(int,float)) else p
                 if n in BILLION_FIX and isinstance(p,int) and p<10**8:p*=1000
-                st.append({'name':n,'leader':str(r[1]).strip(),'pop':p,'race':str(r[3] or '').strip(),'div':k})
+                st.append({'name':n,'leader':str(r[1]).strip(),'pop':p,'race':str(r[3] or '').strip(),'div':k,**({'id':str(r[4]).strip()} if len(r)>4 and r[4] else {})})
     d['states']=st;json.dump(d,open(DATA,'w',encoding='utf-8'),ensure_ascii=False,separators=(',',':'))
     print(len(st),'negara ditulis:',{k:sum(s['div']==k for s in st) for k in DIVS})
 if __name__=='__main__':
