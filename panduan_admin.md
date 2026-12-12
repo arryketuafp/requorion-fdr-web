@@ -38,11 +38,13 @@ Dashboard hanya berisi dua bagian:
 - **Berita:** input berita (langsung terbit), hapus, dan tentukan Hotline (pita berita kilat).
 Indeks Kepuasan Federasi dikelola warga lewat formulir suara di beranda: 1 negara = 1 suara per minggu (Kamis 00.00 WIB sampai Kamis berikutnya, sama dengan satu tahun Requorion); nilai = persen suara "Puas".
 
-Pemasangan satu kali (Cloudflare):
-1. Workers & Pages → **D1 SQL database** → Create → nama `requorion-rfas`. Buka tab **Console**, tempel isi `d1/schema.sql`, jalankan.
-2. Proyek Pages situs ini → **Settings → Bindings (Functions) → Add → D1 database**: Variable name `DB`, pilih `requorion-rfas`. Lakukan untuk Production (dan Preview). Lalu deploy ulang.
-3. Daftarkan admin di D1 Console: `INSERT OR REPLACE INTO rfas_admins (admin_key, admin_id, display_name, active) VALUES ('RQ-XXX-0000(A)', 'RQ-XXX-0000 (A)', 'Nama', 1);` (admin_key = ID tanpa spasi, huruf besar).
-4. Mencabut admin: `UPDATE rfas_admins SET active = 0 WHERE admin_key = 'RQ-XXX-0000(A)';`
+Pemasangan satu kali (Cloudflare Workers):
+1. Workers & Pages -> **D1 SQL database** -> Create -> nama `requorion-rfas`. Salin **Database ID**-nya.
+2. Di repo, buka `wrangler.jsonc`, ganti `GANTI-DENGAN-DATABASE-ID-D1` dengan Database ID itu, lalu commit. (Binding D1 diatur di file ini; jangan diatur di dashboard karena akan tertimpa saat deploy.) Nama Worker di file itu (`name`) harus sama dengan nama Worker di dashboard.
+3. Di D1 -> tab **Console**, tempel isi `d1/schema.sql`, jalankan.
+4. Daftarkan admin di D1 Console: `INSERT OR REPLACE INTO rfas_admins (admin_key, admin_id, display_name, active) VALUES ('RQ-XXX-0000(A)', 'RQ-XXX-0000 (A)', 'Nama', 1);` (admin_key = ID tanpa spasi, huruf besar).
+5. Mencabut admin: `UPDATE rfas_admins SET active = 0 WHERE admin_key = 'RQ-XXX-0000(A)';`
+File `.assetsignore` menjaga `src/`, `d1/`, `tools/`, dan `wrangler.jsonc` tidak ikut disajikan sebagai file publik; jangan dihapus.
 
 `assets/data/economy.json` hanya cadangan bila server tidak terjangkau.
 
