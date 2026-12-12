@@ -1,10 +1,10 @@
-const $=s=>document.querySelector(s),COL={alnitak:'#C6A45C',alnilam:'#4A83C5',mintaka:'#B3283A'},IDS=['home','overview','government','divisions','states','news','archive','games','join'];
+const $=s=>document.querySelector(s),COL={alnitak:'#C6A45C',alnilam:'#4A83C5',mintaka:'#B3283A'},IDS=['home','satisfaction','calendar','overview','government','divisions','states','news','archive','games','join','admin/'];
 const popOf=s=>typeof s.pop==='number'&&Huangdi.cfg&&D.growth?s.pop+D.growth.perYear*Math.max(0,Huangdi.now().year-D.growth.baseYear):s.pop;let YR=null,T,D,L=localStorage.getItem('lang')||(navigator.language.startsWith('id')?'id':'en');
 Promise.all([fetch('assets/data/i18n.json').then(r=>r.json()),Rfas.siteData('assets/data/data.json'),Huangdi.load('')]).then(([t,d])=>{T=t;D=d;render();setTimeout(()=>$('#loader').classList.add('off'),700)}).catch(()=>$('#loader').textContent='Serve via a web server / GitHub Pages');
 function render(){const t=T[L];document.documentElement.lang=L;localStorage.setItem('lang',L);
 document.querySelectorAll('[data-i]').forEach(e=>e.textContent=t[e.dataset.i]);document.querySelectorAll('[data-p]').forEach(e=>e.placeholder=t[e.dataset.p]);
 document.querySelectorAll('.lang button').forEach(b=>b.classList.toggle('on',b.dataset.l===L));
-$('#menu').innerHTML=t.nav.map((n,i)=>`<a href="#${IDS[i]}">${n}</a>`).join('');
+$('#menu').innerHTML=t.nav.map((n,i)=>`<a href="${IDS[i].includes('/')?IDS[i]:'#'+IDS[i]}" style="--i:${i}"${IDS[i].includes('/')?' class="adm"':''}><i class="n">${String(i+1).padStart(2,'0')}</i><span class="lbl">${n}</span></a>`).join('');
 $('#gov').innerHTML=gov(t.govx);
 $('#divs').innerHTML=Object.keys(COL).map(k=>`<div class="div" style="--c:${COL[k]}"><h4>${k.toUpperCase()}</h4><p>${t.divs[k]}</p><a class="btn" href="pages/${k}.html">${t.explore}</a></div>`).join('');
 $('#mapinfo').textContent=t.mapinfo;$('#gamelist').innerHTML=t.games.map(x=>`<a class="gc" href="${x[2]}"><h4>${x[0]}</h4><p>${x[1]}</p></a>`).join('');drawMap();states();news();arch();cal();flash();gallery()}
@@ -50,7 +50,7 @@ setInterval(()=>{if(Huangdi.cfg&&T){cal();const y=Huangdi.now().year;if(y!==YR){
 function drawMap(){const h={alnitak:['I',37.8,62.8],alnilam:['II',49.2,38],mintaka:['III',65.5,54.9]};
 $('#galmap').innerHTML='<div class="mapw"><img src="assets/images/federation-map.jpg" alt="Federation map" loading="lazy">'+Object.entries(h).map(([k,[n,x,y]])=>`<a class="pin" href="pages/${k}.html" style="left:${x}%;top:${y}%;--c:${COL[k]}"><b>${n}</b><span>${k.toUpperCase()}</span></a>`).join('')+'</div>'}
 document.querySelectorAll('.lang button').forEach(b=>b.onclick=()=>{L=b.dataset.l;render()});
-$('#qs').oninput=states;$('#qa').oninput=arch;$('#burger').onclick=()=>$('#menu').classList.toggle('open');$('#menu').onclick=()=>$('#menu').classList.remove('open');
+$('#qs').oninput=states;$('#qa').oninput=arch;/* menu kiri: assets/js/navdrawer.js */
 addEventListener('scroll',()=>$('#nav').classList.toggle('solid',scrollY>60));
 const c=$('#stars'),x=c.getContext('2d');let S=[];function rs(){c.width=innerWidth;c.height=innerHeight;S=Array.from({length:180},()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:Math.random()*1.3+.2,a:Math.random()}))}
 rs();addEventListener('resize',rs);const rm=matchMedia('(prefers-reduced-motion:reduce)').matches;

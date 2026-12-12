@@ -19,7 +19,7 @@ body::before {
 
 /* Panel kaca: kartu negara, kartu ringkasan ekonomi, daftar, modal arsip.
    Bracket sudut emas digambar dengan gradien; sorotan mengikuti kursor lewat --mx/--my (diisi fx.js). */
-.card, .eco-sum > div, .eco-figs, .eco-health, .eco-ind, #eco-list, .eco-warn, .rd-box {
+.card, .eco-sum > div, .eco-figs, .eco-health, .eco-ind, #eco-list, .eco-warn, .rd-box, .sat-box, #calendar #cal, #arch li {
   --br: var(--g-line-hi);
   position: relative;
   background-color: var(--g-bg);

@@ -8,7 +8,8 @@ const X = L === 'id' ? {
   warn: 'Pendapatan dasar nasional belum ditetapkan setelah polling federasi. Semua angka memakai nilai sementara.',
   search: 'Cari negara…', allDiv: 'Semua divisi', allSt: 'Semua status', sName: 'Urut: nama', sIdx: 'Urut: kesehatan tertinggi', sReal: 'Urut: pendapatan riil tertinggi', sSat: 'Urut: kepuasan tertinggi',
   hName: 'NEGARA', hAdj: 'PENYESUAIAN', hNom: 'NOMINAL', hReal: 'RIIL', hHealth: 'KESEHATAN EKONOMI', hSat: 'KEPUASAN', none: 'Tidak ada negara yang cocok.',
-  hist: 'Riwayat inflasi', noHist: 'Belum ada perubahan inflasi tercatat.', on: 'aktif', offs: 'nonaktif', cur: 'Tael Emas per tahun', back: 'SEMUA NEGARA', unrated: 'belum dinilai'
+  hist: 'Riwayat inflasi', noHist: 'Belum ada perubahan inflasi tercatat.', on: 'aktif', offs: 'nonaktif', cur: 'Tael Emas per tahun', back: 'SEMUA NEGARA', unrated: 'belum dinilai',
+  adm: 'ATUR EKONOMI · DASHBOARD ADMIN', admHint: 'Khusus administrator. Perlu ID Admin.'
 } : {
   title: 'FEDERATION ECONOMY', sub: 'National income, global inflation, economic health and member satisfaction with the Federation.',
   states: 'Member states', infl: 'Global inflation', base: 'Base income', avg: 'Average economic health',
@@ -17,7 +18,8 @@ const X = L === 'id' ? {
   warn: 'The national base income has not been set after the federation poll. All figures use a provisional value.',
   search: 'Search country…', allDiv: 'All divisions', allSt: 'All statuses', sName: 'Sort: name', sIdx: 'Sort: highest health', sReal: 'Sort: highest real income', sSat: 'Sort: highest satisfaction',
   hName: 'COUNTRY', hAdj: 'ADJUSTMENT', hNom: 'NOMINAL', hReal: 'REAL', hHealth: 'ECONOMIC HEALTH', hSat: 'SATISFACTION', none: 'No matching country.',
-  hist: 'Inflation history', noHist: 'No inflation changes recorded yet.', on: 'on', offs: 'off', cur: 'Tael Emas per year', back: 'ALL COUNTRIES', unrated: 'not rated'
+  hist: 'Inflation history', noHist: 'No inflation changes recorded yet.', on: 'on', offs: 'off', cur: 'Tael Emas per year', back: 'ALL COUNTRIES', unrated: 'not rated',
+  adm: 'MANAGE ECONOMY · ADMIN DASHBOARD', admHint: 'Administrators only. Admin ID required.'
 };
 $('#ttl').textContent = X.title; $('#sub').textContent = X.sub; document.title = X.title + ' — Requorion';
 
@@ -40,7 +42,7 @@ Promise.all([Rfas.siteData('../assets/data/data.json'), Rfas.economy('../assets/
     [X.prosp, nProsp, ''], [X.crisis, nCrisis, '']];
   const st = Econ.bands(E).slice().reverse();
   const hist = (E.inflationHistory || []).slice().reverse();
-  $('#eco').innerHTML = `${b.provisional ? `<p class="eco-warn">${e(X.warn)}</p>` : ''}
+  $('#eco').innerHTML = `<p class="eco-admin"><a class="btn" href="../admin/#eco">${e(X.adm)}</a><small class="muted">${e(X.admHint)}</small></p>${b.provisional ? `<p class="eco-warn">${e(X.warn)}</p>` : ''}
     <div class="eco-sum">${sum.map(([k, v, s]) => `<div><small>${e(k)}</small><b>${e(v)}</b><small>${e(s)}</small></div>`).join('')}</div>
     <div class="eco-ctl"><input id="q" type="search" placeholder="${e(X.search)}" aria-label="${e(X.search)}">
       <select id="fd" aria-label="${e(X.allDiv)}"><option value="">${X.allDiv}</option>${['alnitak', 'alnilam', 'mintaka'].map(d => `<option value="${d}">${d.toUpperCase()}</option>`).join('')}</select>

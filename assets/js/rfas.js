@@ -14,7 +14,7 @@
 
   const S = {
     token: sessionStorage.getItem('rfas_t') || '', me: null, eco: null, news: [], audit: [], states: [], ncats: {},
-    view: 'home', tab: 'infl', inflOn: false, editor: null, lang: 'id', loading: false, loginErr: '', busy: false,
+    view: (['home', 'eco', 'news', 'sec'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home'), tab: 'infl', inflOn: false, editor: null, lang: 'id', loading: false, loginErr: '', busy: false,
     fA: { q: '', d: '' }, fS: { q: '', d: '' }, fN: { q: '', s: '', c: '' }
   };
 
@@ -47,13 +47,14 @@
   }
 
   /* ---------- tampilan: login ---------- */
+  const rnd = () => 'f' + Math.random().toString(36).slice(2, 10);   // nama field acak: browser tidak menawarkan riwayat isian
   function loginView() {
     return `<main class="adm-wrap"><div class="lot r" data-lottie="orbit" aria-hidden="true"></div>
-      <section class="adm-login"><img src="../assets/images/logo.png" alt=""><h1>RFAS</h1>
-      <p class="muted" style="margin:0">Requorion Federal Administration System</p>
+      <section class="adm-login"><img src="../assets/images/logo.png" alt=""><h1>DASHBOARD ADMIN</h1>
+      <p class="muted" style="margin:0">Registrasi administrator Federasi Requorion</p>
       <form id="lf" autocomplete="off">
-        <label>ID Admin<input id="aid" type="text" required placeholder="Silakan masukkan ID Admin" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
-        <label>Kata sandi<input id="apw" type="password" required autocomplete="current-password"></label>
+        <label>ID Admin<input id="aid" name="${rnd()}" type="text" required placeholder="Silakan masukkan ID Admin" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore></label>
+        <label>Kata sandi<input id="apw" name="${rnd()}" type="password" required autocomplete="off" data-lpignore="true" data-1p-ignore></label>
         ${S.loginErr ? `<p class="err" role="alert">${e(S.loginErr)}</p>` : ''}
         <button class="adm-btn" type="submit"${S.busy ? ' disabled' : ''}>Masuk</button></form></section></main>`;
   }
@@ -316,7 +317,7 @@
 
   document.addEventListener('click', ev => {
     const nav = ev.target.closest('[data-nav]');
-    if (nav) { S.view = nav.dataset.nav; S.editor = null; render(); return; }
+    if (nav) { S.view = nav.dataset.nav; S.editor = null; try { history.replaceState(null, '', '#' + S.view); } catch (x) { /* abaikan */ } render(); return; }
     const tab = ev.target.closest('[data-tab]');
     if (tab) { S.tab = tab.dataset.tab; render(); return; }
     const a = ev.target.closest('[data-act]');
@@ -343,7 +344,7 @@
       try {
         const r = await Rfas.rpc('rfas_login', { p_id: $('#aid').value, p_pass: $('#apw').value }, 15000);
         if (!r || !r.ok) { S.loginErr = r && r.error === 'LOCKED' ? 'Terlalu banyak percobaan. Akun dikunci sementara; coba lagi dalam 15 menit.' : 'ID Admin atau kata sandi tidak valid.'; }
-        else { S.token = r.token; sessionStorage.setItem('rfas_t', r.token); S.loading = true; render(); await loadAll(); S.loading = false; S.view = 'home'; }
+        else { S.token = r.token; sessionStorage.setItem('rfas_t', r.token); S.loading = true; render(); await loadAll(); S.loading = false; }
       } catch (err) { S.token = ''; S.loginErr = 'Tidak dapat terhubung ke server. Coba lagi.'; sessionStorage.removeItem('rfas_t'); S.loading = false; }
       S.busy = false; render();
     } else if (ev.target.id === 'pf') {

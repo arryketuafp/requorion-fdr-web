@@ -45,3 +45,6 @@
   .eco-row .n,.eco-row .h{grid-column:1/-1}
   .eco-row>span[data-k]::before{content:attr(data-k);display:block;color:#8FA3BF;font-size:.72rem}
 }
+
+.eco-admin{display:flex;align-items:center;gap:.9rem;flex-wrap:wrap;justify-content:center;margin:1.2rem 0 .4rem}
+.eco-admin small{font-size:.78rem}

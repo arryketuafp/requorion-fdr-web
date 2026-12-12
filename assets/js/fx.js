@@ -37,8 +37,8 @@
   }
 
   /* ---------- Motion: animasi masuk + hover ---------- */
-  var CARDS = '.card, .news, .div, .eco-sum > div, .eco-row, .eco-card, #arch li, .eco-hist li, .adm-stat, .adm-panel';
-  var HOVER = '.card, .div, .eco-row, .eco-sum > div, .adm-stat';
+  var CARDS = '.card, .news, .div, .eco-sum > div, .eco-row, .eco-card, #arch li, .eco-hist li, .adm-stat, .adm-panel, .sat-box, #calendar #cal';
+  var HOVER = '.card, .div, .eco-row, .eco-sum > div, .adm-stat, #arch li';
   function initMotion() {
     var M = window.Motion;
     if (!M || !M.animate || !M.inView) return;
@@ -81,7 +81,7 @@
     var glow = null;
     document.addEventListener('pointermove', function (e) {
       if (e.pointerType === 'touch') return;
-      var el = e.target.closest && e.target.closest('.card, .eco-sum > div, .eco-figs, .eco-health, .eco-ind, #eco-list, .rd-box, .adm-stat, .adm-panel, .adm-login');
+      var el = e.target.closest && e.target.closest('.card, .eco-sum > div, .eco-figs, .eco-health, .eco-ind, #eco-list, .rd-box, .adm-stat, .adm-panel, .adm-login, .sat-box, #arch li');
       if (!el) return;
       glow = { el: el, x: e.clientX, y: e.clientY };
       if (glow.raf) return; glow.raf = requestAnimationFrame(function () {
@@ -92,7 +92,7 @@
   }
 
   /* ---------- Lottie: loop pelan di section ---------- */
-  var LOT = { overview: ['orbit', 'r'], government: ['pulse', 'l'], map: ['orbit', 'l'], states: ['pulse', 'r'],
+  var LOT = { satisfaction: ['pulse', 'l'], calendar: ['orbit', 'r'], overview: ['orbit', 'r'], government: ['pulse', 'l'], map: ['orbit', 'l'], states: ['pulse', 'r'],
               news: ['orbit', 'r'], games: ['pulse', 'l'], archive: ['orbit', 'l'], join: ['pulse', 'r'] };
   var cache = {};
   function lotData(n) { return cache[n] || (cache[n] = fetch(ASSETS + 'lottie/' + n + '.json').then(function (r) { return r.json(); })); }
