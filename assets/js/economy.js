@@ -47,17 +47,12 @@ const Econ = (() => {
     const nominal = B * (1 + adj / 100);
     const real = nominal / (1 + I / 100);
     const index = clamp(Math.round(h.base + adj * h.adjWeight - I * h.inflationWeight), 0, 100);
-    const sat = a.sat === null || a.sat === undefined || a.sat === '' ? null : clamp(Number(a.sat), 0, 100);
-    return { rows, adj, nominal, real, index, status: band(E, index), note: a.note || '', sat };
+    return { rows, adj, nominal, real, index, status: band(E, index), note: a.note || '' };
   }
 
   // Indeks Kepuasan Federasi (0-100): diisi admin per negara; indeks federasi = rata-rata negara yang sudah dinilai.
   const satIdx = v => (v >= 80 ? 4 : v >= 60 ? 3 : v >= 40 ? 2 : v >= 20 ? 1 : 0);
   const satLabel = (v, L) => LB[L === 'en' ? 'en' : 'id'].sat[satIdx(v)];
-  function satAvg(E, ids) {
-    const v = ids.map(i => (E.assessments || {})[i]).filter(a => a && a.sat !== null && a.sat !== undefined).map(a => Number(a.sat));
-    return { n: v.length, avg: v.length ? Math.round(v.reduce((t, x) => t + x, 0) / v.length) : null };
-  }
   function satBar(v, L) {
     return `<div class="hwrap sat" role="img" aria-label="${v}/100 — ${e(satLabel(v, L))}"><div class="hbar sbar"><span class="sfill" style="width:${v}%"></span></div><b class="hmark" style="left:${v}%"></b></div>`;
   }
@@ -82,12 +77,11 @@ const Econ = (() => {
         <div><small>${t.adj}</small><b>${pct(c.adj)}</b></div>
       </div>
       <div class="eco-health"><div class="eco-hl"><span>${t.health}</span><b style="color:${c.status.color}">${c.index} · ${e(LB[L].st[c.status.id])}</b></div>${bar(E, c.index, L)}</div>
-      ${c.sat === null ? '' : `<div class="eco-health"><div class="eco-hl"><span>${t.sat}</span><b>${c.sat} · ${e(satLabel(c.sat, L))}</b></div>${satBar(c.sat, L)}</div>`}
       <ul class="eco-ind">${c.rows.map(r => `<li><span>${e(LB[L].ind[r.id])}</span><em class="${r.cond}">${LB[L].cond[r.cond]}${r.pts ? ' ' + pct(r.pts) : ''}</em></li>`).join('')}</ul>
       ${c.note ? `<p class="muted">${t.note}: ${e(c.note)}</p>` : ''}
       <p class="muted eco-foot">${e(inf)}.${b.provisional ? ' ' + t.provisional + '.' : ''}</p></section>`;
   }
 
-  return { LB, calc, bar, card, band, bands, infl, base, num, pct, e, satLabel, satAvg, satBar };
+  return { LB, calc, bar, card, band, bands, infl, base, num, pct, e, satLabel, satBar };
 })();
 if (typeof module !== 'undefined') module.exports = Econ;

@@ -31,18 +31,22 @@ Semua teks ada di `assets/data/scorius.json` (id dan en).
 ## 7. Perlu diganti sebelum/sesudah domain final
 Tag pratinjau tautan (`og:image`) di `index.html` sebaiknya memakai alamat lengkap, misalnya `https://requorion-fdr-web.netlify.app/assets/images/og-image.jpg` (sudah diisi).
 
-## 8. Dashboard admin RFAS (ekonomi, kepuasan, berita)
-Alamat: `/admin/` (tidak ada di menu publik). Login: ID Admin + kata sandi. Hanya enam ID admin yang terdaftar di database yang bisa masuk.
-- **Ekonomi → Inflasi & pendapatan:** ON/OFF dan tarif inflasi global (OFF memakai 0% tanpa menghapus tarif), pendapatan dasar nasional (kosong = situs memakai nilai sementara dengan peringatan).
-- **Ekonomi → Penilaian negara:** enam indikator Baik/Normal/Buruk per negara, pratinjau langsung penyesuaian dan indeks.
-- **Ekonomi → Kepuasan Federasi:** skor 0–100 per negara; indeks Federasi = rata-rata negara yang sudah dinilai.
-- **Ekonomi → Rumus:** poin indikator, bobot indeks, batas status. **Riwayat:** riwayat inflasi dan log aktivitas.
-- **Berita:** buat, ubah, hapus, draf, terbitkan/tarik, unggulan (pita berita kilat), isi Indonesia dan English. Berita terbit langsung tampil di Newsroom dan halaman negara.
-- **Keamanan:** ganti kata sandi. 5 kali salah → akun terkunci 15 menit. Setiap perubahan tercatat di log aktivitas.
-Data dashboard disimpan di Supabase (`supabase/rfas.sql`). `assets/data/economy.json` hanya cadangan bila server tidak terjangkau.
-Menambah/mencabut admin: jalankan `select rfas_admin_upsert('RQ-XXX-0000 (A)', 'Nama', 'kata-sandi-baru-min-10');` di SQL Editor (sandi dibuat ulang bila ID sudah ada); cabut: `update rfas_admins set active = false where admin_key = 'RQ-XXX-0000(A)';`
+## 8. Dashboard admin RFAS (Cloudflare Pages + D1)
+Alamat: `/admin/` (menu "Dashboard Admin" di navbar, setelah Join Us). Masuk hanya dengan **ID Admin** (tanpa kata sandi). Hanya ID yang terdaftar di tabel `rfas_admins` yang bisa masuk; 8 ID salah dalam 15 menit dari satu perangkat = diblokir sementara.
+Dashboard hanya berisi dua bagian:
+- **Ekonomi:** inflasi global (ON/OFF, tarif, riwayat) dan faktor pendapatan tiap negara (enam indikator Baik/Normal/Buruk). Pendapatan rata-rata negara 30.000 Tael Emas; faktor pendapatan menggeser angka itu, inflasi membaginya menjadi pendapatan riil.
+- **Berita:** input berita (langsung terbit), hapus, dan tentukan Hotline (pita berita kilat).
+Indeks Kepuasan Federasi dikelola warga lewat formulir suara di beranda: 1 negara = 1 suara per minggu (Kamis 00.00 WIB sampai Kamis berikutnya, sama dengan satu tahun Requorion); nilai = persen suara "Puas".
+
+Pemasangan satu kali (Cloudflare):
+1. Workers & Pages → **D1 SQL database** → Create → nama `requorion-rfas`. Buka tab **Console**, tempel isi `d1/schema.sql`, jalankan.
+2. Proyek Pages situs ini → **Settings → Bindings (Functions) → Add → D1 database**: Variable name `DB`, pilih `requorion-rfas`. Lakukan untuk Production (dan Preview). Lalu deploy ulang.
+3. Daftarkan admin di D1 Console: `INSERT OR REPLACE INTO rfas_admins (admin_key, admin_id, display_name, active) VALUES ('RQ-XXX-0000(A)', 'RQ-XXX-0000 (A)', 'Nama', 1);` (admin_key = ID tanpa spasi, huruf besar).
+4. Mencabut admin: `UPDATE rfas_admins SET active = 0 WHERE admin_key = 'RQ-XXX-0000(A)';`
+
+`assets/data/economy.json` hanya cadangan bila server tidak terjangkau.
 
 ## 9. Mengimpor data dari CSV
 - Registrasi negara (tiga file CSV divisi): `python tools/registrasi_to_states.py Registrasi_Requorion1.csv Registrasi_Requorion2.csv Registrasi_Requorion.csv` → memperbarui daftar negara di `data.json` lengkap dengan ID. Populasi di CSV dianggap angka yang tampil sekarang; skrip mengurangi pertumbuhan tahun berjalan agar tampilan situs sama dengan CSV (pakai `--sebagai-dasar` bila CSV berisi populasi dasar).
 - Arsip Kekaisaran: `python tools/csv_to_archive.py Grand_Archive.csv` → entri arsip teks (tombol BACA) dan indeks pencarian Heraldis. Arsip PDF yang ada dipertahankan; aman dijalankan ulang.
-- Penilaian ekonomi lewat Excel (opsional): `python tools/xlsx_to_economy.py --template`, isi, lalu `python tools/xlsx_to_economy.py Ekonomi_Requorion.xlsx --sql` dan jalankan `supabase/seed_ekonomi.sql` di SQL Editor.
+- Penilaian ekonomi lewat Excel (opsional): `python tools/xlsx_to_economy.py --template`, isi, lalu `python tools/xlsx_to_economy.py Ekonomi_Requorion.xlsx --sql` dan jalankan `d1/seed_ekonomi.sql` di D1 Console.
