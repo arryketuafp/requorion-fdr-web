@@ -70,6 +70,6 @@
       msg = { err: 1, keep: inp.value, text: function (m) { return code === 'ALREADY_VOTED' ? m.dup(s.name) : code === 'TOO_MANY_REQUESTS' ? m.many : m.err; } };
     }).then(draw);
   });
-  fetch('assets/data/data.json').then(function (r) { return r.json(); }).then(function (D) { states = D.states.filter(function (s) { return s.id; }); }).then(load).then(draw);
+  Rfas.siteData('assets/data/data.json').then(function (D) { states = D.states.filter(function (s) { return s.id; }); }).then(load).then(draw);
   new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
 })();

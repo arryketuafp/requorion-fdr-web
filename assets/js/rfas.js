@@ -1,6 +1,7 @@
 /* RFAS — dashboard admin Requorion. Dua bagian saja:
    1) Ekonomi: inflasi global + pendapatan nasional tiap negara berdasarkan faktor pendapatan (diatur admin)
    2) Berita: input, hapus, dan tentukan Hotline.
+   3) Country: tambah, renew (ubah data), hapus, dan pulihkan negara anggota.
    Masuk hanya dengan ID Admin. Semua perubahan lewat /api/rpc/* (Cloudflare Function + D1) dan langsung tampil di situs. */
 (() => {
   'use strict';
@@ -15,7 +16,7 @@
 
   const S = {
     token: sessionStorage.getItem('rfas_t') || '', me: null, eco: null, news: [], states: [], ncats: {},
-    view: location.hash.slice(1) === 'news' ? 'news' : 'eco', inflOn: false, loading: false, busy: false, loginErr: '', fA: { q: '', d: '' }, fN: { q: '', c: '' }
+    view: ['news', 'country'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'eco', reg: null, cedit: '', fC: { q: '', d: '', s: 'active' }, inflOn: false, loading: false, busy: false, loginErr: '', fA: { q: '', d: '' }, fN: { q: '', c: '' }
   };
 
   /* ---------- API ---------- */
@@ -28,15 +29,19 @@
     t.innerHTML = `<div class="${type === 'err' ? 'err' : ''}">${e(msg)}</div>`;
     clearTimeout(toast.t); toast.t = setTimeout(() => { t.innerHTML = ''; }, 4200);
   }
-  const fail = err => toast('Gagal: ' + (err.message || 'tidak dapat terhubung ke server'), 'err');
+  const ERR = { ID_EXISTS: 'ID itu sudah dipakai negara lain.', ID_REMOVED: 'ID itu milik negara yang sudah dihapus. Pakai tombol Pulihkan.', NAME_EXISTS: 'Nama negara itu sudah ada di divisi yang sama.',
+    INVALID_ID: 'Format ID harus RQ-XXX-0000.', INVALID_ID_DIVISION: 'Angka pertama pada ID harus 1 (Alnitak), 2 (Alnilam), atau 3 (Mintaka).', INVALID_NAME: 'Nama negara wajib diisi (maks. 120 huruf).',
+    INVALID_LEADER: 'Nama pemimpin wajib diisi.', INVALID_RACE: 'Ras wajib diisi.', INVALID_POPULATION: 'Populasi harus bilangan bulat positif.', POPULATION_TOO_LOW: 'Populasi terlalu kecil (lebih kecil dari pertumbuhan tahun berjalan).',
+    COUNTRY_NOT_FOUND: 'Negara tidak ditemukan.', COUNTRY_REMOVED: 'Negara ini sudah dihapus. Pulihkan dulu.', ALREADY_REMOVED: 'Negara sudah dihapus.', ALREADY_ACTIVE: 'Negara sudah aktif.' };
+  const fail = err => toast('Gagal: ' + (ERR[err.message] || err.message || 'tidak dapat terhubung ke server'), 'err');
   async function loadStatic() {
-    const [D, I] = await Promise.all([fetch('../assets/data/data.json').then(r => r.json()), fetch('../assets/data/i18n.json').then(r => r.json())]);
-    S.states = D.states.map(s => ({ id: s.id, name: s.name, div: s.div })).filter(s => s.id);
+    const I = await fetch('../assets/data/i18n.json').then(r => r.json());
     S.ncats = I.id.ncats;
   }
   async function loadAll() {
     const d = await api('rfas_admin_load', {});
-    S.me = d.me; S.eco = d.economy; S.news = d.news;
+    S.me = d.me; S.eco = d.economy; S.news = d.news; S.reg = d.registry;
+    S.states = S.reg.countries.filter(c => c.status === 'active').map(c => ({ id: c.id, name: c.name, div: c.div }));
     S.inflOn = !!S.eco.inflation.on;
   }
   async function signOut(msg) {
@@ -57,13 +62,13 @@
   }
 
   /* ---------- kerangka ---------- */
-  const NAV = [['eco', 'Ekonomi'], ['news', 'Berita']];
+  const NAV = [['eco', 'Ekonomi'], ['news', 'Berita'], ['country', 'Country']];
   function shell() {
     return `<div class="adm-shell"><aside class="adm-side">
       <div class="adm-brand"><img src="../assets/images/logo.png" alt=""><div><b>RFAS</b><span>Dashboard Admin</span></div></div>
       <nav class="adm-nav">${NAV.map(([k, l]) => `<button data-nav="${k}" class="${S.view === k ? 'on' : ''}">${l}</button>`).join('')}</nav>
       <div class="adm-who"><div><strong>${e(S.me.name || S.me.admin_id)}</strong><small>${e(S.me.admin_id)}</small></div><button class="adm-btn ghost sm" data-act="logout">Keluar</button></div>
-    </aside><main class="adm-main"><div class="adm-top"><h2>${S.view === 'eco' ? 'Ekonomi' : 'Berita'}</h2></div><div id="view"></div></main></div>`;
+    </aside><main class="adm-main"><div class="adm-top"><h2>${{ eco: 'Ekonomi', news: 'Berita', country: 'Country' }[S.view]}</h2></div><div id="view"></div></main></div>`;
   }
   function render() {
     const root = $('#root');
@@ -72,7 +77,7 @@
   }
   function drawView() {
     const v = $('#view'); if (!v) return;
-    if (S.view === 'eco') { v.innerHTML = ecoView(); drawAssess(); } else { v.innerHTML = newsView(); drawNewsList(); }
+    if (S.view === 'eco') { v.innerHTML = ecoView(); drawAssess(); } else if (S.view === 'news') { v.innerHTML = newsView(); drawNewsList(); } else { v.innerHTML = countryView(); drawCountryList(); fillCountryForm(); }
     if (window.fxScan) fxScan();
   }
 
@@ -139,6 +144,44 @@
       </tbody></table></div>`;
   }
 
+  /* ---------- 3. country: tambah, renew, hapus, pulihkan ---------- */
+  const DIVNAME = { 1: 'ALNITAK', 2: 'ALNILAM', 3: 'MINTAKA' };
+  const curPop = c => c.pop + (S.reg.perYear || 0) * Math.max(0, S.reg.year - (S.reg.baseYear || 0));
+  function countryView() {
+    return `<section class="adm-panel"><h3 id="c-title">Tambah negara</h3><form id="cf" class="adm-form" autocomplete="off">
+      <div class="adm-grid">
+        <label>Nama negara<input id="c-name" maxlength="120" required></label>
+        <label>Nama pemimpin<input id="c-leader" maxlength="120" required></label>
+        <label>Populasi (angka saat ini)<input id="c-pop" inputmode="numeric" required></label>
+        <label>Ras<input id="c-race" maxlength="60" required></label>
+        <label>ID<input id="c-id" maxlength="11" required placeholder="RQ-XXX-0000" autocapitalize="characters" spellcheck="false"></label></div>
+      <p class="hint" id="c-hint">Divisi mengikuti ID: angka pertama 1 = Alnitak, 2 = Alnilam, 3 = Mintaka. Populasi diisi dengan angka yang tampil sekarang; pertumbuhan per tahun dihitung otomatis.</p>
+      <div class="adm-row"><button class="adm-btn" type="submit" id="c-btn">Tambah negara</button><button type="button" class="adm-btn ghost" data-act="c-cancel" id="c-cancel" hidden>Batal</button></div></form></section>
+      <section class="adm-panel"><h3>Daftar negara</h3><p class="hint" id="c-count" style="margin-bottom:.8rem"></p>
+      <div class="adm-row" style="margin-bottom:.8rem"><input data-flt="fC.q" placeholder="Cari nama atau ID…" value="${e(S.fC.q)}" style="max-width:260px">
+      <select data-flt="fC.d" style="max-width:170px"><option value="">Semua divisi</option>${['alnitak', 'alnilam', 'mintaka'].map(d => `<option value="${d}"${S.fC.d === d ? ' selected' : ''}>${d.toUpperCase()}</option>`).join('')}</select>
+      <select data-flt="fC.s" style="max-width:170px"><option value="active"${S.fC.s === 'active' ? ' selected' : ''}>Aktif</option><option value="removed"${S.fC.s === 'removed' ? ' selected' : ''}>Dihapus</option><option value=""${S.fC.s === '' ? ' selected' : ''}>Semua</option></select></div>
+      <div class="adm-scroll"><table class="adm-table"><thead><tr><th>Negara</th><th>Divisi</th><th>Pemimpin</th><th>Populasi</th><th>Ras</th><th>Status</th><th></th></tr></thead><tbody id="ctbl"></tbody></table></div></section>`;
+  }
+  function drawCountryList() {
+    const tb = $('#ctbl'); if (!tb) return;
+    const all = S.reg.countries, f = S.fC;
+    const rows = all.filter(c => (!f.s || c.status === f.s) && (!f.d || c.div === f.d) && (!f.q || c.name.toLowerCase().includes(f.q) || c.id.toLowerCase().includes(f.q)));
+    $('#c-count').textContent = `${all.filter(c => c.status === 'active').length} negara aktif · ${all.filter(c => c.status === 'removed').length} dihapus`;
+    tb.innerHTML = rows.map(c => `<tr data-cid="${e(c.id)}"><td><b>${e(c.name)}</b><br><small class="muted mono">${e(c.id)}</small></td><td>${e(c.div.toUpperCase())}</td><td>${e(c.leader)}</td><td>${num(curPop(c))}</td><td>${e(c.race)}</td>
+      <td>${c.status === 'active' ? '<span class="pill pub">Aktif</span>' : '<span class="pill draft">Dihapus</span>'}${c.fromBase ? '' : ' <span class="pill star">Baru</span>'}</td>
+      <td class="adm-row" style="gap:.3rem">${c.status === 'active' ? '<button class="adm-btn ghost sm" data-act="c-edit">Renew</button><button class="adm-btn danger sm" data-act="c-remove">Hapus</button>' : '<button class="adm-btn ghost sm" data-act="c-restore">Pulihkan</button>'}</td></tr>`).join('')
+      || '<tr><td colspan="7" class="muted">Tidak ada negara yang cocok.</td></tr>';
+  }
+  function fillCountryForm() {
+    const c = S.cedit && S.reg.countries.find(x => x.id === S.cedit);
+    if (!$('#cf')) return;
+    $('#c-title').textContent = c ? 'Renew negara: ' + c.name : 'Tambah negara';
+    $('#c-btn').textContent = c ? 'Simpan perubahan' : 'Tambah negara';
+    $('#c-cancel').hidden = !c; $('#c-id').readOnly = !!c;
+    if (c) { $('#c-name').value = c.name; $('#c-leader').value = c.leader; $('#c-pop').value = String(curPop(c)); $('#c-race').value = c.race; $('#c-id').value = c.id; }
+  }
+
   /* ---------- aksi ---------- */
   async function busy(btn, fn) {
     if (btn) btn.disabled = true;
@@ -159,6 +202,17 @@
       S.eco.assessments = S.eco.assessments || {}; S.eco.assessments[id] = Object.assign({}, ind, { note });
       toast('Faktor pendapatan ' + id + ' disimpan.');
     }),
+    'c-edit': b => { S.cedit = b.closest('tr').dataset.cid; fillCountryForm(); $('#cf').scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+    'c-cancel': () => { S.cedit = ''; $('#cf').reset(); fillCountryForm(); },
+    'c-remove': b => busy(b, async () => {
+      const c = S.reg.countries.find(x => x.id === b.closest('tr').dataset.cid);
+      if (!confirm('Hapus ' + c.name + ' (' + c.id + ') dari Federasi?\nNegara hilang dari situs dan tidak bisa memberi suara. Data tetap tersimpan dan bisa dipulihkan.')) return;
+      await api('rfas_country_remove', { p_id: c.id }); await loadAll(); drawView(); toast(c.name + ' dihapus.');
+    }),
+    'c-restore': b => busy(b, async () => {
+      const c = S.reg.countries.find(x => x.id === b.closest('tr').dataset.cid);
+      await api('rfas_country_restore', { p_id: c.id }); await loadAll(); drawView(); toast(c.name + ' dipulihkan.');
+    }),
     'ed-lang': b => { const id = b.dataset.v === 'id'; $('#ed-id').hidden = !id; $('#ed-en').hidden = id; b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); },
     'news-hot': b => busy(b, async () => {
       const n = S.news.find(x => x.id === b.closest('tr').dataset.nid);
@@ -172,13 +226,13 @@
   };
   document.addEventListener('click', ev => {
     const nav = ev.target.closest('[data-nav]');
-    if (nav) { S.view = nav.dataset.nav; try { history.replaceState(null, '', '#' + S.view); } catch (x) { /* abaikan */ } render(); return; }
+    if (nav) { S.view = nav.dataset.nav; S.cedit = ''; try { history.replaceState(null, '', '#' + S.view); } catch (x) { /* abaikan */ } render(); return; }
     const a = ev.target.closest('[data-act]');
     if (a && actions[a.dataset.act]) actions[a.dataset.act](a);
   });
   function onField(ev) {
     const t = ev.target;
-    if (t.dataset.flt) { const [k, p] = t.dataset.flt.split('.'); S[k][p] = p === 'q' ? t.value.trim().toLowerCase() : t.value; if (k === 'fA') drawAssess(); else drawNewsList(); return; }
+    if (t.dataset.flt) { const [k, p] = t.dataset.flt.split('.'); S[k][p] = p === 'q' ? t.value.trim().toLowerCase() : t.value; if (k === 'fA') drawAssess(); else if (k === 'fC') drawCountryList(); else drawNewsList(); return; }
     const tr = t.closest && t.closest('tr[data-id]');
     if (tr && S.view === 'eco') {
       const a = (S.eco.assessments || {})[tr.dataset.id] || {};
@@ -198,6 +252,15 @@
         else { S.token = r.token; sessionStorage.setItem('rfas_t', r.token); S.loading = true; render(); await loadAll(); S.loading = false; }
       } catch (err) { S.token = ''; S.loginErr = 'Tidak dapat terhubung ke server. Coba lagi.'; sessionStorage.removeItem('rfas_t'); S.loading = false; }
       S.busy = false; render();
+    } else if (ev.target.id === 'cf') {
+      const editing = !!S.cedit, pop = String($('#c-pop').value).replace(/[^0-9]/g, '');
+      const c = { id: $('#c-id').value.trim().toUpperCase(), name: $('#c-name').value.trim(), leader: $('#c-leader').value.trim(), pop: pop ? Number(pop) : NaN, race: $('#c-race').value.trim() };
+      if (!c.name || !c.leader || !c.race || !c.id) return toast('Semua kolom wajib diisi.', 'err');
+      if (!Number.isFinite(c.pop)) return toast('Populasi harus berupa angka.', 'err');
+      busy($('#c-btn'), async () => {
+        await api(editing ? 'rfas_country_renew' : 'rfas_country_add', { p_country: c });
+        const name = c.name; S.cedit = ''; await loadAll(); drawView(); toast(editing ? name + ' diperbarui.' : name + ' ditambahkan (divisi ' + DIVNAME[c.id.slice(-4, -3)] + ').');
+      });
     } else if (ev.target.id === 'nf') {
       const n = { status: 'published', featured: false };
       ev.target.querySelectorAll('[data-f]').forEach(x => { n[x.dataset.f] = x.type === 'checkbox' ? x.checked : x.value; });

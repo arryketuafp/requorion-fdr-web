@@ -13,3 +13,4 @@ CREATE TABLE IF NOT EXISTS rfas_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, at 
 CREATE TABLE IF NOT EXISTS rfas_votes (week INTEGER NOT NULL, country_id TEXT NOT NULL CHECK (length(country_id) = 11 AND country_id GLOB 'RQ-*'), choice INTEGER NOT NULL CHECK (choice IN (0,1)), at INTEGER NOT NULL, PRIMARY KEY (week, country_id));
 CREATE TABLE IF NOT EXISTS rfas_ratelimit (kind TEXT NOT NULL, ip_hash TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS rfas_ratelimit_idx ON rfas_ratelimit (kind, ip_hash, at);
+CREATE TABLE IF NOT EXISTS rfas_countries (id TEXT PRIMARY KEY CHECK (length(id) = 11 AND id GLOB 'RQ-*'), name TEXT NOT NULL, leader TEXT NOT NULL DEFAULT '', pop_base INTEGER NOT NULL CHECK (pop_base > 0), race TEXT NOT NULL DEFAULT '', div TEXT NOT NULL CHECK (div IN ('alnitak','alnilam','mintaka')), status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','removed')), updated_at INTEGER NOT NULL, updated_by TEXT);

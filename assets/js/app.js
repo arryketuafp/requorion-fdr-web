@@ -1,10 +1,10 @@
-const $=s=>document.querySelector(s),COL={alnitak:'#C6A45C',alnilam:'#4A83C5',mintaka:'#B3283A'},IDS=['home','satisfaction','calendar','overview','government','divisions','states','news','archive','games','join','admin/'];
+const $=s=>document.querySelector(s),COL={alnitak:'#C6A45C',alnilam:'#4A83C5',mintaka:'#B3283A'},IDS=['home','satisfaction','calendar','overview','government','divisions','states','news','archive','pages/wall-of-fame.html','pages/kamus.html','games','join','admin/'];
 const popOf=s=>typeof s.pop==='number'&&Huangdi.cfg&&D.growth?s.pop+D.growth.perYear*Math.max(0,Huangdi.now().year-D.growth.baseYear):s.pop;let YR=null,T,D,L=localStorage.getItem('lang')||(navigator.language.startsWith('id')?'id':'en');
 Promise.all([fetch('assets/data/i18n.json').then(r=>r.json()),Rfas.siteData('assets/data/data.json'),Huangdi.load('')]).then(([t,d])=>{T=t;D=d;render();setTimeout(()=>$('#loader').classList.add('off'),700)}).catch(()=>$('#loader').textContent='Serve via a web server / GitHub Pages');
 function render(){const t=T[L];document.documentElement.lang=L;localStorage.setItem('lang',L);
 document.querySelectorAll('[data-i]').forEach(e=>e.textContent=t[e.dataset.i]);document.querySelectorAll('[data-p]').forEach(e=>e.placeholder=t[e.dataset.p]);
 document.querySelectorAll('.lang button').forEach(b=>b.classList.toggle('on',b.dataset.l===L));
-$('#menu').innerHTML=t.nav.map((n,i)=>`<a href="${IDS[i].includes('/')?IDS[i]:'#'+IDS[i]}" style="--i:${i}"${IDS[i].includes('/')?' class="adm"':''}><i class="n">${String(i+1).padStart(2,'0')}</i><span class="lbl">${n}</span></a>`).join('');
+$('#menu').innerHTML=t.nav.map((n,i)=>`<a href="${IDS[i].includes('/')?IDS[i]:'#'+IDS[i]}" style="--i:${i}"${IDS[i]==='admin/'?' class="adm"':''}><i class="n">${String(i+1).padStart(2,'0')}</i><span class="lbl">${n}</span></a>`).join('');
 $('#gov').innerHTML=gov(t.govx);
 $('#divs').innerHTML=Object.keys(COL).map(k=>`<div class="div" style="--c:${COL[k]}"><h4>${k.toUpperCase()}</h4><p>${t.divs[k]}</p><a class="btn" href="pages/${k}.html">${t.explore}</a></div>`).join('');
 $('#mapinfo').textContent=t.mapinfo;$('#gamelist').innerHTML=t.games.map(x=>`<a class="gc" href="${x[2]}"><h4>${x[0]}</h4><p>${x[1]}</p></a>`).join('');drawMap();states();news();arch();cal();flash();gallery()}
@@ -47,8 +47,11 @@ const close=()=>{o.remove();document.removeEventListener('keydown',k)};const k=e
 function cal(){const el=$('#cal');if(!(Huangdi.cfg)){Huangdi.load('').then(cal).catch(()=>{});return}
 const n=Huangdi.now(),id=L==='id';el.style.display='block';el.innerHTML=`<div style="text-align:center"><div style="font:400 5rem/1 Cinzel;color:var(--gold)">${n.day}</div><div style="font:1.1rem Cinzel;letter-spacing:.15em">${Huangdi.cfg.months[n.month]} · ${id?'Tahun':'Year'} ${n.year.toLocaleString(id?'id-ID':'en-US')}</div><p class="muted">${String(n.h).padStart(2,'0')}:${String(n.mi).padStart(2,'0')}</p><a class="btn" href="pages/calendar.html">${id?'BUKA KALENDER HUANGDI':'OPEN HUANGDI CALENDAR'}</a></div>`}
 setInterval(()=>{if(Huangdi.cfg&&T){cal();const y=Huangdi.now().year;if(y!==YR){YR=y;states()}}},20000);
-function drawMap(){const h={alnitak:['I',37.8,62.8],alnilam:['II',49.2,38],mintaka:['III',65.5,54.9]};
-$('#galmap').innerHTML='<div class="mapw"><img src="assets/images/federation-map.jpg" alt="Federation map" loading="lazy">'+Object.entries(h).map(([k,[n,x,y]])=>`<a class="pin" href="pages/${k}.html" style="left:${x}%;top:${y}%;--c:${COL[k]}"><b>${n}</b><span>${k.toUpperCase()}</span></a>`).join('')+'</div>'}
+let MAPCFG=null;
+function drawMap(){if(!MAPCFG){fetch('assets/data/map.json').then(r=>r.json()).catch(()=>({image:'assets/images/federation-map.jpg',alt:'Federation map',edition:'',pins:{alnitak:['I',37.8,62.8],alnilam:['II',49.2,38],mintaka:['III',65.5,54.9]}})).then(m=>{MAPCFG=m;drawMap()});return}
+const m=MAPCFG;
+$('#galmap').innerHTML='<div class="mapw"><img src="'+esc(m.image)+'" alt="'+esc(m.alt)+'" loading="lazy">'+Object.entries(m.pins).map(([k,[n,x,y]])=>`<a class="pin" href="pages/${k}.html" style="left:${x}%;top:${y}%;--c:${COL[k]}"><b>${n}</b><span>${k.toUpperCase()}</span></a>`).join('')+'</div>'+(m.edition?'<p class="mapedition">'+esc(m.edition)+'</p>':'');
+const im=$('#galmap img');if(im&&typeof Viewer!=='undefined')im.onclick=()=>Viewer.open([{src:m.image,title:m.alt,sub:m.edition||''}],0)}
 document.querySelectorAll('.lang button').forEach(b=>b.onclick=()=>{L=b.dataset.l;render()});
 $('#qs').oninput=states;$('#qa').oninput=arch;/* menu kiri: assets/js/navdrawer.js */
 addEventListener('scroll',()=>$('#nav').classList.toggle('solid',scrollY>60));

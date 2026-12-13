@@ -35,4 +35,4 @@ function end(){let best=+localStorage.getItem('quiz-best')||0;if(score>best){bes
 function start(){Q=build(window.DD,window.TT,Huangdi);idx=0;score=0;$('#sc').textContent=0;$('#game').hidden=false;$('#res').hidden=true;show()}
 $('#nx').onclick=()=>{idx++;idx<Q.length?show():end()};$('#again').onclick=start;
 document.querySelectorAll('[data-t]').forEach(e=>e.textContent=p(e.dataset.t.split('|')[0],e.dataset.t.split('|')[1]));
-Promise.all([fetch('../assets/data/data.json').then(r=>r.json()),fetch('../assets/data/i18n.json').then(r=>r.json()),Huangdi.load('../')]).then(([D,T])=>{window.DD=D;window.TT=T;start()}).catch(()=>$('#qt').textContent='Serve via a web server / GitHub Pages');
+Promise.all([Rfas.siteData('../assets/data/data.json'),fetch('../assets/data/i18n.json').then(r=>r.json()),Huangdi.load('../')]).then(([D,T])=>{window.DD=D;window.TT=T;start()}).catch(()=>$('#qt').textContent='Serve via a web server / GitHub Pages');

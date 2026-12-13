@@ -37,7 +37,7 @@
   }
 
   /* ---------- Motion: animasi masuk + hover ---------- */
-  var CARDS = '.card, .news, .div, .eco-sum > div, .eco-row, .eco-card, #arch li, .eco-hist li, .adm-stat, .adm-panel, .sat-box, #calendar #cal';
+  var CARDS = '.card, .news, .div, .eco-sum > div, .eco-row, .eco-card, #arch li, .eco-hist li, .adm-stat, .adm-panel, .sat-box, #calendar #cal, .pst, .kd';
   var HOVER = '.card, .div, .eco-row, .eco-sum > div, .adm-stat, #arch li';
   function initMotion() {
     var M = window.Motion;

@@ -38,6 +38,8 @@ Dashboard hanya berisi dua bagian:
 - **Berita:** input berita (langsung terbit), hapus, dan tentukan Hotline (pita berita kilat).
 Indeks Kepuasan Federasi dikelola warga lewat formulir suara di beranda: 1 negara = 1 suara per minggu (Kamis 00.00 WIB sampai Kamis berikutnya, sama dengan satu tahun Requorion); nilai = persen suara "Puas".
 
+Bagian **Country** di dashboard: tambah negara (nama negara, nama pemimpin, populasi, ras, ID; divisi otomatis dari angka pertama ID: 1 = Alnitak, 2 = Alnilam, 3 = Mintaka), **Renew** (ubah nama, pemimpin, populasi, ras), **Hapus** (negara hilang dari situs dan tidak bisa memberi suara; datanya tetap tersimpan), dan **Pulihkan**. Populasi diisi dengan angka yang tampil sekarang; pertumbuhan per tahun dihitung otomatis. Perubahan langsung terlihat di beranda, halaman divisi, halaman negara, Ekonomi, dan kuis.
+
 Pemasangan satu kali (Cloudflare Workers):
 1. Workers & Pages -> **D1 SQL database** -> Create (proyek ini memakai database `requorion-db`). Salin **Database ID**-nya.
 2. Di repo, buka `wrangler.jsonc`, ganti `GANTI-DENGAN-DATABASE-ID-D1` dengan Database ID itu, lalu commit. (Binding D1 diatur di file ini; jangan diatur di dashboard karena akan tertimpa saat deploy.) Nama Worker di file itu (`name`) harus sama dengan nama Worker di dashboard.
@@ -52,3 +54,8 @@ File `.assetsignore` menjaga `src/`, `d1/`, `tools/`, dan `wrangler.jsonc` tidak
 - Registrasi negara (tiga file CSV divisi): `python tools/registrasi_to_states.py Registrasi_Requorion1.csv Registrasi_Requorion2.csv Registrasi_Requorion.csv` → memperbarui daftar negara di `data.json` lengkap dengan ID. Populasi di CSV dianggap angka yang tampil sekarang; skrip mengurangi pertumbuhan tahun berjalan agar tampilan situs sama dengan CSV (pakai `--sebagai-dasar` bila CSV berisi populasi dasar).
 - Arsip Kekaisaran: `python tools/csv_to_archive.py Grand_Archive.csv` → entri arsip teks (tombol BACA) dan indeks pencarian Heraldis. Arsip PDF yang ada dipertahankan; aman dijalankan ulang.
 - Penilaian ekonomi lewat Excel (opsional): `python tools/xlsx_to_economy.py --template`, isi, lalu `python tools/xlsx_to_economy.py Ekonomi_Requorion.xlsx --sql` dan jalankan `d1/seed_ekonomi.sql` di D1 Console.
+
+## 10. Wall of Fame, Kamus Requorion, dan Peta
+- **Wall of Fame** (`pages/wall-of-fame.html`): taruh gambar poster di `assets/posters/` dengan nama `federasi-<judul>.jpg` (poster Federasi) atau `RQ-XXX-0000_<judul>.jpg` (poster negara anggota), lalu jalankan `python tools/posters_to_json.py`. Judul/tahun/keterangan rapi: buat `assets/posters/poster.csv` (lihat komentar di `tools/posters_to_json.py`).
+- **Kamus Requorion** (`pages/kamus.html`): edit `Kamus_Requorion.csv` di Excel (pemisah titik koma; kolom: Istilah, Kategori, Pelafalan, Jenis, Arti (ID), Meaning (EN), Contoh (ID), Contoh (EN), Catatan), lalu jalankan `python tools/csv_to_kamus.py Kamus_Requorion.csv`.
+- **Peta**: gambar dan posisi titik divisi ada di `assets/data/map.json` (`image`, `alt`, `edition`, `pins` = [label, kiri %, atas %]). Ganti `image` dengan berkas peta baru, atur posisi titik bila perlu. Klik peta di beranda untuk memperbesar.

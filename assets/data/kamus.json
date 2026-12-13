@@ -1,0 +1,290 @@
+{
+ "entries": [
+  {
+   "term": "Huangdi",
+   "cat": "pemerintahan",
+   "pron": "",
+   "type": "gelar",
+   "id": "Otoritas Tertinggi Kekaisaran.",
+   "en": "Supreme Imperial Authority.",
+   "ex_id": "",
+   "ex_en": "",
+   "note": "Namanya juga dipakai untuk Kalender Huangdi."
+  },
+  {
+   "term": "Wazir Agung",
+   "cat": "pemerintahan",
+   "pron": "",
+   "type": "gelar",
+   "id": "Perdana Menteri; Kepala Pemerintahan Kekaisaran.",
+   "en": "Prime Minister; Head of Government of the Empire.",
+   "ex_id": "",
+   "ex_en": "",
+   "note": "Ditulis juga \"Perdana Menteri / Wazir Agung\"."
+  },
+  {
+   "term": "Lima Kementerian Kekaisaran",
+   "cat": "pemerintahan",
+   "pron": "",
+   "type": "lembaga",
+   "id": "Cabang eksekutif Kekaisaran.",
+   "en": "The executive branch of the Empire.",
+   "ex_id": "",
+   "ex_en": "",
+   "note": ""
+  },
+  {
+   "term": "Dewan Legislatif",
+   "cat": "pemerintahan",
+   "pron": "",
+   "type": "lembaga",
+   "id": "Lembaga legislatif kekaisaran.",
+   "en": "The legislative body of the Empire.",
+   "ex_id": "",
+   "ex_en": "",
+   "note": ""
+  },
+  {
+   "term": "Divisi",
+   "cat": "pemerintahan",
+   "pron": "",
+   "type": "istilah",
+   "id": "Tiga pembagian identitas wilayah Kekaisaran: Alnitak, Alnilam, dan Mintaka. Divisi menggambarkan karakteristik dan identitas wilayah, bukan pembagian kewenangan, tugas, atau urusan pemerintahan Federasi.",
+   "en": "The three regional identities of the Empire: Alnitak, Alnilam and Mintaka. Divisions describe regional character and identity, not a division of authority, duties or government affairs of the Federation.",
+   "ex_id": "",
+   "ex_en": "",
+   "note": ""
+  },
+  {
+   "term": "Alnitak",
+   "cat": "divisi",
+   "pron": "",
+   "type": "divisi",
+   "id": "Alnitak (Divisi 1) — Pembangunan dan Peradaban: berorientasi pada pembangunan peradaban, pertumbuhan ekonomi, infrastruktur, dan kemajuan sosial.",
+   "en": "Alnitak (Division 1) — Development and Civilization: oriented toward civilizational development, economic growth, infrastructure, and social progress.",
+   "ex_id": "",
+   "ex_en": "",
+   "note": ""
+  },
+  {
+   "term": "Alnilam",
+   "cat": "divisi",
+   "pron": "",
+   "type": "divisi",
+   "id": "Alnilam (Divisi 2) — Teknologi dan Eksplorasi: berorientasi pada pengembangan teknologi, penelitian ilmiah, penjelajahan antariksa, serta eksplorasi dan pemanfaatan sumber daya alam.",
+   "en": "Alnilam (Division 2) — Technology and Exploration: oriented toward technology development, scientific research, space exploration, and the exploration and use of natural resources.",
+   "ex_id": "",
+   "ex_en": "",
+   "note": ""
+  },
+  {
+   "term": "Mintaka",
+   "cat": "divisi",
+   "pron": "",
+   "type": "divisi",
+   "id": "Mintaka (Divisi 3) — Militer dan Ideologi: berorientasi pada kekuatan militer, tradisi pertahanan, doktrin strategis, serta perkembangan dan penguatan ideologi peradaban.",
+   "en": "Mintaka (Division 3) — Military and Ideology: oriented toward military strength, defense tradition, strategic doctrine, and the development and strengthening of civilizational ideology.",
+   "ex_id": "",
+   "ex_en": "",
+   "note": ""
+  },
+  {
+   "term": "Kalender Huangdi",
+   "cat": "kalender",
+   "pron": "",
+   "type": "istilah",
+   "id": "Kalender Kekaisaran Requorion. Satu tahun Requorion berlangsung 7 hari nyata dan selalu berganti pada hari Kamis pukul 00.00 WIB. Tahun 2302 dimulai pada Kamis, 5 November 2026.",
+   "en": "The Requorion Empire's calendar. One Requorion year lasts 7 real days and always changes on a Thursday at 00:00 WIB. Year 2302 began on Thursday, 5 November 2026.",
+   "ex_id": "",
+   "ex_en": "",
+   "note": "Hitungan populasi dan suara kepuasan mingguan mengikuti pergantian tahun ini."
+  },
+  {
+   "term": "Astrax",
+   "cat": "kalender",
+   "pron": "",
+   "type": "bulan",
+   "id": "Bulan pertama dalam Kalender Huangdi; tahun Requorion dimulai pada hari pertama Astrax.",
+   "en": "The first month of the Huangdi Calendar; the Requorion year begins on the first day of Astrax.",
+   "ex_id": "",
+   "ex_en": "",
+   "note": ""
+  },
+  {
+   "term": "Feb",
+   "cat": "kalender",
+   "pron": "",
+   "type": "bulan",
+   "id": "Bulan kedua dalam Kalender Huangdi.",
+   "en": "The second month of the Huangdi Calendar.",
+   "ex_id": "",
+   "ex_en": "",
+   "note": ""
+  },
+  {
+   "term": "Mar",
+   "cat": "kalender",
+   "pron": "",
+   "type": "bulan",
+   "id": "Bulan ketiga dalam Kalender Huangdi.",
+   "en": "The third month of the Huangdi Calendar.",
+   "ex_id": "",
+   "ex_en": "",
+   "note": ""
+  },
+  {
+   "term": "Ril",
+   "cat": "kalender",
+   "pron": "",
+   "type": "bulan",
+   "id": "Bulan keempat dalam Kalender Huangdi.",
+   "en": "The fourth month of the Huangdi Calendar.",
+   "ex_id": "",
+   "ex_en": "",
+   "note": ""
+  },
+  {
+   "term": "Equilia",
+   "cat": "kalender",
+   "pron": "",
+   "type": "bulan",
+   "id": "Bulan kelima dalam Kalender Huangdi.",
+   "en": "The fifth month of the Huangdi Calendar.",
+   "ex_id": "",
+   "ex_en": "",
+   "note": ""
+  },
+  {
+   "term": "Augurian",
+   "cat": "kalender",
+   "pron": "",
+   "type": "bulan",
+   "id": "Bulan keenam dalam Kalender Huangdi.",
+   "en": "The sixth month of the Huangdi Calendar.",
+   "ex_id": "",
+   "ex_en": "",
+   "note": ""
+  },
+  {
+   "term": "Novarium",
+   "cat": "kalender",
+   "pron": "",
+   "type": "bulan",
+   "id": "Bulan ketujuh dalam Kalender Huangdi.",
+   "en": "The seventh month of the Huangdi Calendar.",
+   "ex_id": "",
+   "ex_en": "",
+   "note": ""
+  },
+  {
+   "term": "Tael Emas",
+   "cat": "ekonomi",
+   "pron": "",
+   "type": "mata uang",
+   "id": "Satuan mata uang yang dipakai di Federasi.",
+   "en": "The currency unit used in the Federation.",
+   "ex_id": "Pendapatan rata-rata negara anggota adalah 30.000 Tael Emas per tahun.",
+   "ex_en": "The average income of a member state is 30,000 Tael Emas per year.",
+   "note": ""
+  },
+  {
+   "term": "Pendapatan Nominal",
+   "cat": "ekonomi",
+   "pron": "",
+   "type": "istilah",
+   "id": "Pendapatan dasar negara dikalikan (1 + penyesuaian faktor pendapatan). Dihitung sebelum inflasi.",
+   "en": "A state's base income multiplied by (1 + income-factor adjustment). Calculated before inflation.",
+   "ex_id": "",
+   "ex_en": "",
+   "note": ""
+  },
+  {
+   "term": "Pendapatan Riil",
+   "cat": "ekonomi",
+   "pron": "",
+   "type": "istilah",
+   "id": "Pendapatan nominal dibagi (1 + inflasi global). Menunjukkan daya beli sesudah inflasi.",
+   "en": "Nominal income divided by (1 + global inflation). Shows purchasing power after inflation.",
+   "ex_id": "",
+   "ex_en": "",
+   "note": ""
+  },
+  {
+   "term": "Inflasi Global",
+   "cat": "ekonomi",
+   "pron": "",
+   "type": "istilah",
+   "id": "Satu tarif inflasi yang berlaku sama untuk semua negara anggota. Diatur administrator Federasi; saat OFF perhitungan memakai 0%.",
+   "en": "A single inflation rate applied equally to every member state. Set by the Federation administrators; when OFF, calculations use 0%.",
+   "ex_id": "",
+   "ex_en": "",
+   "note": ""
+  },
+  {
+   "term": "Faktor Pendapatan",
+   "cat": "ekonomi",
+   "pron": "",
+   "type": "istilah",
+   "id": "Enam indikator (Industri & Produksi, Perdagangan & Investasi, Infrastruktur & Teknologi, SDM & Produktivitas, Stabilitas Nasional, Kondisi Eksternal) yang masing-masing Baik, Normal, atau Buruk; menggeser pendapatan dasar negara naik atau turun.",
+   "en": "Six indicators (Industry & Production, Trade & Investment, Infrastructure & Technology, Human Resources & Productivity, National Stability, External Conditions), each Good, Normal or Bad, that move a state's base income up or down.",
+   "ex_id": "",
+   "ex_en": "",
+   "note": "Diatur oleh administrator."
+  },
+  {
+   "term": "Indeks Kesehatan Ekonomi",
+   "cat": "ekonomi",
+   "pron": "",
+   "type": "istilah",
+   "id": "Nilai 0–100 kondisi ekonomi suatu negara, dengan lima status: Prosperity (80–100), Stable (60–79), Warning (40–59), Recession (20–39), Depression (0–19).",
+   "en": "A 0–100 score of a state's economic condition, with five statuses: Prosperity (80–100), Stable (60–79), Warning (40–59), Recession (20–39), Depression (0–19).",
+   "ex_id": "",
+   "ex_en": "",
+   "note": ""
+  },
+  {
+   "term": "Indeks Kepuasan Federasi",
+   "cat": "umum",
+   "pron": "",
+   "type": "istilah",
+   "id": "Persentase (0–100%) suara \"puas\" dari negara anggota terhadap Federasi. Satu negara satu suara per minggu (Kamis sampai Kamis); hasilnya menjadi bahan evaluasi Federasi.",
+   "en": "The percentage (0–100%) of \"satisfied\" votes from member states about the Federation. One state, one vote per week (Thursday to Thursday); results feed the Federation's evaluation.",
+   "ex_id": "",
+   "ex_en": "",
+   "note": ""
+  },
+  {
+   "term": "Hotline",
+   "cat": "umum",
+   "pron": "",
+   "type": "istilah",
+   "id": "Berita unggulan yang tampil di pita berita kilat di beranda; ditentukan administrator.",
+   "en": "A featured news item shown in the breaking-news ticker on the home page; chosen by the administrators.",
+   "ex_id": "",
+   "ex_en": "",
+   "note": ""
+  },
+  {
+   "term": "RFAS",
+   "cat": "umum",
+   "pron": "",
+   "type": "singkatan",
+   "id": "Requorion Federal Administration System: sistem administrasi ekonomi, berita, dan data negara Federasi (Dashboard Admin).",
+   "en": "Requorion Federal Administration System: the Federation's economy, news and country administration system (Admin Dashboard).",
+   "ex_id": "",
+   "ex_en": "",
+   "note": ""
+  },
+  {
+   "term": "Requorion",
+   "cat": "umum",
+   "pron": "",
+   "type": "nama",
+   "id": "Federasi Kekaisaran Requorion (Requorion Federation), terdiri atas tiga divisi: Alnitak, Alnilam, dan Mintaka.",
+   "en": "The Requorion Imperial Federation, made up of three divisions: Alnitak, Alnilam and Mintaka.",
+   "ex_id": "",
+   "ex_en": "",
+   "note": ""
+  }
+ ]
+}

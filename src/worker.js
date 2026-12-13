@@ -58,6 +58,89 @@ async function auth(db, token) {
 const rfasBody = (sub, body, author) =>
   (sub ? '*' + String(sub).replace(/\*/g, '') + '*\n\n' : '') + (body || '') + (author ? '\n\n— ' + author : '');
 
+/* ---------- registri negara: data.json (dasar) + penyesuaian dari dashboard (tabel rfas_countries) ---------- */
+const DIVS = { 1: 'alnitak', 2: 'alnilam', 3: 'mintaka' };
+const rowCountry = r => ({ id: r.id, name: r.name, leader: r.leader, pop: r.pop_base, race: r.race, div: r.div, status: r.status });
+async function registry(ctx, db) {
+  const base = await getStatic(ctx, '/assets/data/data.json');
+  const rows = (await db.prepare('SELECT * FROM rfas_countries').all()).results;
+  const ov = new Map(rows.map(r => [r.id, r])), seen = new Set(), list = [];
+  for (const s of base.states) {
+    if (!s.id) continue;
+    seen.add(s.id);
+    const r = ov.get(s.id);
+    list.push(r ? { ...rowCountry(r), fromBase: true } : { id: s.id, name: s.name, leader: s.leader, pop: s.pop, race: s.race, div: s.div, status: 'active', fromBase: true });
+  }
+  for (const r of rows) if (!seen.has(r.id)) list.push({ ...rowCountry(r), fromBase: false });
+  return { list, growth: base.growth || { perYear: 0, baseYear: 0 } };
+}
+const activeIds = async (ctx, db) => new Set((await registry(ctx, db)).list.filter(c => c.status === 'active').map(c => c.id));
+
+async function publicCountries(db) {
+  const rows = (await db.prepare('SELECT * FROM rfas_countries').all()).results;
+  return { countries: rows.filter(r => r.status === 'active').map(r => ({ id: r.id, name: r.name, leader: r.leader, pop: r.pop_base, race: r.race, div: r.div })), removed: rows.filter(r => r.status === 'removed').map(r => r.id) };
+}
+
+const upsertCountry = (db, c, status, by, now) => db.prepare(`INSERT INTO rfas_countries(id, name, leader, pop_base, race, div, status, updated_at, updated_by) VALUES(?,?,?,?,?,?,?,?,?)
+  ON CONFLICT(id) DO UPDATE SET name = excluded.name, leader = excluded.leader, pop_base = excluded.pop_base, race = excluded.race, div = excluded.div, status = excluded.status, updated_at = excluded.updated_at, updated_by = excluded.updated_by`)
+  .bind(c.id, c.name, c.leader, c.pop, c.race, c.div, status, now, by);
+
+/* populasi yang diketik admin = angka yang tampil sekarang; yang disimpan = dasar (dikurangi pertumbuhan tahun berjalan) */
+async function popBase(ctx, growth, shown) {
+  const n = Number(shown);
+  if (!Number.isFinite(n) || !Number.isInteger(n) || n < 1 || n > 1e12) throw bad('INVALID_POPULATION');
+  const year = (await weekInfo(ctx)).year, base = n - (growth.perYear || 0) * Math.max(0, year - (growth.baseYear || 0));
+  if (base < 1) throw bad('POPULATION_TOO_LOW');
+  return base;
+}
+const cleanCountry = c => ({ name: String(c.name ?? '').trim(), leader: String(c.leader ?? '').trim(), race: String(c.race ?? '').trim() });
+
+async function countryAdd(ctx, db, k, a) {
+  const c = a.p_country && typeof a.p_country === 'object' ? a.p_country : {};
+  const id = String(c.id ?? '').trim().toUpperCase();
+  if (!/^RQ-[A-Z0-9]{3}-\d{4}$/.test(id)) throw bad('INVALID_ID');
+  const div = DIVS[id.slice(-4, -3)];
+  if (!div) throw bad('INVALID_ID_DIVISION');
+  const f = cleanCountry(c);
+  if (!f.name || f.name.length > 120) throw bad('INVALID_NAME');
+  if (!f.leader || f.leader.length > 120) throw bad('INVALID_LEADER');
+  if (!f.race || f.race.length > 60) throw bad('INVALID_RACE');
+  const reg = await registry(ctx, db);
+  const ex = reg.list.find(x => x.id === id);
+  if (ex) throw new HttpErr(409, ex.status === 'removed' ? 'ID_REMOVED' : 'ID_EXISTS');
+  if (reg.list.some(x => x.status === 'active' && x.div === div && x.name.toLowerCase() === f.name.toLowerCase())) throw new HttpErr(409, 'NAME_EXISTS');
+  const pop = await popBase(ctx, reg.growth, c.pop);
+  await db.batch([upsertCountry(db, { id, ...f, pop, div }, 'active', pretty(k), Date.now()), await audit(db, k, 'country_add', id, { name: f.name, div })]);
+  return { id, div };
+}
+
+async function countryRenew(ctx, db, k, a) {
+  const c = a.p_country && typeof a.p_country === 'object' ? a.p_country : {};
+  const id = String(c.id ?? '').trim().toUpperCase();
+  const reg = await registry(ctx, db);
+  const cur = reg.list.find(x => x.id === id);
+  if (!cur) throw new HttpErr(404, 'COUNTRY_NOT_FOUND');
+  if (cur.status !== 'active') throw new HttpErr(409, 'COUNTRY_REMOVED');
+  const f = { name: c.name === undefined ? cur.name : String(c.name).trim(), leader: c.leader === undefined ? cur.leader : String(c.leader).trim(), race: c.race === undefined ? cur.race : String(c.race).trim() };
+  if (!f.name || f.name.length > 120) throw bad('INVALID_NAME');
+  if (!f.leader || f.leader.length > 120) throw bad('INVALID_LEADER');
+  if (!f.race || f.race.length > 60) throw bad('INVALID_RACE');
+  if (reg.list.some(x => x.id !== id && x.status === 'active' && x.div === cur.div && x.name.toLowerCase() === f.name.toLowerCase())) throw new HttpErr(409, 'NAME_EXISTS');
+  const pop = c.pop === undefined || c.pop === null || c.pop === '' ? cur.pop : await popBase(ctx, reg.growth, c.pop);
+  await db.batch([upsertCountry(db, { id, ...f, pop, div: cur.div }, 'active', pretty(k), Date.now()), await audit(db, k, 'country_renew', id, { from: { name: cur.name, leader: cur.leader, race: cur.race, pop: cur.pop }, to: { ...f, pop } })]);
+  return { id };
+}
+
+async function countrySetStatus(ctx, db, k, a, to) {
+  const id = String(a.p_id ?? '').trim().toUpperCase();
+  const reg = await registry(ctx, db);
+  const cur = reg.list.find(x => x.id === id);
+  if (!cur) throw new HttpErr(404, 'COUNTRY_NOT_FOUND');
+  if (cur.status === to) throw new HttpErr(409, to === 'removed' ? 'ALREADY_REMOVED' : 'ALREADY_ACTIVE');
+  await db.batch([upsertCountry(db, cur, to, pretty(k), Date.now()), await audit(db, k, to === 'removed' ? 'country_remove' : 'country_restore', id, { name: cur.name })]);
+  return null;
+}
+
 /* ---------- publik ---------- */
 async function publicEconomy(db) {
   const s = await db.prepare('SELECT * FROM rfas_settings WHERE id = 1').first();
@@ -93,7 +176,7 @@ async function satStatus(ctx, db) {
   };
   const hist = [];
   for (let i = first; i < w.idx; i++) hist.push(mk(i));
-  const states = (await getStatic(ctx, '/assets/data/data.json')).states.length;
+  const states = (await activeIds(ctx, db)).size;
   return { now: mk(w.idx), prev: w.idx > 0 ? mk(w.idx - 1) : null, history: hist, states };
 }
 
@@ -101,7 +184,7 @@ async function satVote(ctx, db, a) {
   const id = String(a.country_id ?? '').trim().toUpperCase();
   const choice = a.choice === 'puas' ? 1 : a.choice === 'tidak' ? 0 : null;
   if (choice === null) throw bad('INVALID_CHOICE');
-  const st = (await getStatic(ctx, '/assets/data/data.json')).states.find(s => s.id === id);
+  const st = (await registry(ctx, db)).list.find(s => s.id === id && s.status === 'active');
   if (!st) throw bad('INVALID_COUNTRY');
   const ip = await ipHash(ctx.request), now = Date.now();
   await db.prepare('DELETE FROM rfas_ratelimit WHERE at < ?').bind(now - 2 * 3600e3).run();
@@ -141,7 +224,9 @@ async function adminLoad(ctx, db, k) {
     ...n, featured: !!n.featured, created_at: iso(n.created_at), updated_at: iso(n.updated_at), published_at: iso(n.published_at)
   }));
   const log = (await db.prepare('SELECT * FROM rfas_audit ORDER BY id DESC LIMIT 40').all()).results.map(r => ({ ...r, at: iso(r.at), detail: r.detail ? JSON.parse(r.detail) : null }));
-  return { me: { admin_id: me.admin_id, name: me.display_name }, economy: await publicEconomy(db), news, audit: log };
+  const reg = await registry(ctx, db), wk = await weekInfo(ctx);
+  return { me: { admin_id: me.admin_id, name: me.display_name }, economy: await publicEconomy(db), news, audit: log,
+    registry: { countries: reg.list.map(c => ({ id: c.id, name: c.name, leader: c.leader, pop: c.pop, race: c.race, div: c.div, status: c.status, fromBase: c.fromBase })), year: wk.year, perYear: reg.growth.perYear, baseYear: reg.growth.baseYear } };
 }
 
 async function setInflation(db, k, a) {
@@ -159,9 +244,9 @@ async function setInflation(db, k, a) {
   return { changed };
 }
 
-async function setAssessment(db, k, a) {
+async function setAssessment(ctx, db, k, a) {
   const c = String(a.p_country ?? '').trim().toUpperCase();
-  if (!/^RQ-[A-Z0-9]{3}-\d{4}$/.test(c)) throw bad('INVALID_COUNTRY');
+  if (!/^RQ-[A-Z0-9]{3}-\d{4}$/.test(c) || !(await registry(ctx, db)).list.some(x => x.id === c)) throw bad('INVALID_COUNTRY');
   const ind = a.p_ind && typeof a.p_ind === 'object' ? a.p_ind : {};
   const v = IND.map(x => (ind[x] === undefined || ind[x] === null ? 'normal' : ind[x]));
   if (v.some(x => !COND.includes(x))) throw bad('INVALID_INDICATOR');
@@ -234,6 +319,7 @@ async function newsDelete(db, k, a) {
 const PUBLIC = {
   rfas_public_economy: (c, db) => publicEconomy(db),
   rfas_public_news: (c, db) => publicNews(db),
+  rfas_public_countries: (c, db) => publicCountries(db),
   rfas_sat_status: (c, db) => satStatus(c, db),
   rfas_sat_vote: (c, db, a) => satVote(c, db, a),
   rfas_login: (c, db, a) => login(c, db, a)
@@ -242,7 +328,11 @@ const ADMIN = {
   rfas_logout: async (c, db, k, a) => { await db.prepare('DELETE FROM rfas_sessions WHERE token_hash = ?').bind(await sha256hex(String(a.p_token ?? ''))).run(); return null; },
   rfas_admin_load: (c, db, k) => adminLoad(c, db, k),
   rfas_set_inflation: (c, db, k, a) => setInflation(db, k, a),
-  rfas_set_assessment: (c, db, k, a) => setAssessment(db, k, a),
+  rfas_set_assessment: (c, db, k, a) => setAssessment(c, db, k, a),
+  rfas_country_add: (c, db, k, a) => countryAdd(c, db, k, a),
+  rfas_country_renew: (c, db, k, a) => countryRenew(c, db, k, a),
+  rfas_country_remove: (c, db, k, a) => countrySetStatus(c, db, k, a, 'removed'),
+  rfas_country_restore: (c, db, k, a) => countrySetStatus(c, db, k, a, 'active'),
   rfas_news_save: (c, db, k, a) => newsSave(db, k, a),
   rfas_news_set: (c, db, k, a) => newsSet(db, k, a),
   rfas_news_delete: (c, db, k, a) => newsDelete(db, k, a)

@@ -1,0 +1,22 @@
+{
+ "image": "assets/images/federation-map.jpg",
+ "alt": "Peta Federasi Requorion",
+ "edition": "",
+ "pins": {
+  "alnitak": [
+   "I",
+   37.8,
+   62.8
+  ],
+  "alnilam": [
+   "II",
+   49.2,
+   38
+  ],
+  "mintaka": [
+   "III",
+   65.5,
+   54.9
+  ]
+ }
+}

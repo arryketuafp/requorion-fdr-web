@@ -1,0 +1,19 @@
+{
+ "posters": [
+  {
+   "src": "assets/images/join-flyer.jpg",
+   "title": {
+    "id": "Bergabunglah dengan Federasi",
+    "en": "Join the Federation"
+   },
+   "type": "federation",
+   "country": "",
+   "countryName": "",
+   "year": "",
+   "caption": {
+    "id": "Poster ajakan bergabung Federasi Requorion: Beyond the Stars, Beyond the Frontier.",
+    "en": "Requorion Federation recruitment poster: Beyond the Stars, Beyond the Frontier."
+   }
+  }
+ ]
+}
