@@ -1,5 +1,6 @@
 {
-  // Cloudflare Worker + Static Assets + D1. Nama Worker harus sama dengan nama Worker di dashboard Cloudflare.
+  // Cloudflare Worker + Static Assets + D1.
+  // "name" HARUS sama dengan nama Worker di dashboard Cloudflare (requorion-fdr-web).
   "name": "requorion-fdr-web",
   "main": "src/worker.js",
   "compatibility_date": "2025-07-01",
@@ -12,8 +13,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "requorion-rfas",
-      "database_id": "GANTI-DENGAN-DATABASE-ID-D1"
+      "database_name": "requorion-db",
+      "database_id": "8471fa45-bc3a-4aec-be63-b1f488b0ab81"
     }
   ]
 }
