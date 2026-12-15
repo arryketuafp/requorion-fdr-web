@@ -5,7 +5,8 @@ const X = L === 'id' ? { t: 'WALL OF FAME', s: 'Poster Federasi dan poster negar
 $('#ttl').textContent = X.t; $('#sub').textContent = X.s; $('#back').textContent = X.back; document.title = X.t + ' — Requorion';
 Promise.all([fetch('../assets/data/posters.json').then(r => r.json()), Rfas.siteData('../assets/data/data.json')]).then(([P, D]) => {
   const byId = new Map(D.states.map(s => [s.id, s]));
-  const posters = (P.posters || []).map(p => {
+  const url = s => (s.charAt(0) === '/' ? s : '../' + s);
+  const posters = (P.posters || []).concat(D.media || []).map(p => {
     const st = p.country ? byId.get(p.country) : null;
     return { ...p, st, cname: st ? st.name : (p.countryName || ''), title_: (p.title && (p.title[L] || p.title.id)) || '', cap_: (p.caption && (p.caption[L] || p.caption.id)) || '' };
   });
@@ -16,11 +17,11 @@ Promise.all([fetch('../assets/data/posters.json').then(r => r.json()), Rfas.site
     const q = f.q.toLowerCase();
     const l = posters.filter(p => (!f.type || p.type === f.type) && (!q || (p.title_ + ' ' + p.cname).toLowerCase().includes(q)));
     $('#wc').textContent = X.cnt(l.length);
-    $('#wg').innerHTML = l.length ? l.map((p, i) => `<figure class="pst"><button data-i="${i}" aria-label="${esc(p.title_)}"><img src="../${esc(p.src)}" alt="${esc(p.title_)}" loading="lazy"></button>
+    $('#wg').innerHTML = l.length ? l.map((p, i) => `<figure class="pst"><button data-i="${i}" aria-label="${esc(p.title_)}"><img src="${esc(url(p.thumb || p.src))}" alt="${esc(p.title_)}" loading="lazy"></button>
       <figcaption><b>${esc(p.title_)}</b><small>${esc([p.cname, p.year].filter(Boolean).join(' · ') || (p.type === 'federation' ? X.fed : ''))}</small></figcaption></figure>`).join('') : `<p class="muted">${esc(X.none)}</p>`;
     $('#wg').onclick = e => {
       const b = e.target.closest('button[data-i]'); if (!b) return;
-      Viewer.open(l.map(p => ({ src: '../' + p.src, title: p.title_, sub: [p.cname, p.year, p.cap_].filter(Boolean).join(' · ') })), Number(b.dataset.i));
+      Viewer.open(l.map(p => ({ src: url(p.src), title: p.title_, sub: [p.cname, p.year, p.cap_].filter(Boolean).join(' · ') })), Number(b.dataset.i));
     };
   }
   document.querySelector('.chips').onclick = e => { const b = e.target.closest('button'); if (!b) return; f.type = b.dataset.t; document.querySelectorAll('.chips button').forEach(x => x.classList.toggle('on', x === b)); draw(); };

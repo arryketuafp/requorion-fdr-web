@@ -2,6 +2,7 @@
    1) Ekonomi: inflasi global + pendapatan nasional tiap negara berdasarkan faktor pendapatan (diatur admin)
    2) Berita: input, hapus, dan tentukan Hotline.
    3) Country: tambah, renew (ubah data), hapus, dan pulihkan negara anggota.
+   4) Foto: unggah foto (dikompres di browser) ke kategori Footage atau Wall of Fame, ubah keterangan, hapus.
    Masuk hanya dengan ID Admin. Semua perubahan lewat /api/rpc/* (Cloudflare Function + D1) dan langsung tampil di situs. */
 (() => {
   'use strict';
@@ -16,7 +17,7 @@
 
   const S = {
     token: sessionStorage.getItem('rfas_t') || '', me: null, eco: null, news: [], states: [], ncats: {},
-    view: ['news', 'country'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'eco', reg: null, cedit: '', fC: { q: '', d: '', s: 'active' }, inflOn: false, loading: false, busy: false, loginErr: '', fA: { q: '', d: '' }, fN: { q: '', c: '' }
+    view: ['news', 'country', 'photo'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'eco', reg: null, media: [], queue: [], medit: '', fM: '', cedit: '', fC: { q: '', d: '', s: 'active' }, inflOn: false, loading: false, busy: false, loginErr: '', fA: { q: '', d: '' }, fN: { q: '', c: '' }
   };
 
   /* ---------- API ---------- */
@@ -31,6 +32,7 @@
   }
   const ERR = { ID_EXISTS: 'ID itu sudah dipakai negara lain.', ID_REMOVED: 'ID itu milik negara yang sudah dihapus. Pakai tombol Pulihkan.', NAME_EXISTS: 'Nama negara itu sudah ada di divisi yang sama.',
     INVALID_ID: 'Format ID harus RQ-XXX-0000.', INVALID_ID_DIVISION: 'Angka pertama pada ID harus 1 (Alnitak), 2 (Alnilam), atau 3 (Mintaka).', INVALID_NAME: 'Nama negara wajib diisi (maks. 120 huruf).',
+    INVALID_KIND: 'Pilih kategori foto.', INVALID_WTYPE: 'Pilih jenis poster (Federasi atau Negara Anggota).', INVALID_IMAGE: 'Berkas bukan gambar JPG, PNG, atau WebP yang valid.', FILE_TOO_LARGE: 'Foto masih terlalu besar setelah dikompres.', MEDIA_LIMIT: 'Batas jumlah foto tercapai.', MEDIA_NOT_FOUND: 'Foto tidak ditemukan.', INVALID_YEAR: 'Tahun tidak valid.',
     INVALID_LEADER: 'Nama pemimpin wajib diisi.', INVALID_RACE: 'Ras wajib diisi.', INVALID_POPULATION: 'Populasi harus bilangan bulat positif.', POPULATION_TOO_LOW: 'Populasi terlalu kecil (lebih kecil dari pertumbuhan tahun berjalan).',
     COUNTRY_NOT_FOUND: 'Negara tidak ditemukan.', COUNTRY_REMOVED: 'Negara ini sudah dihapus. Pulihkan dulu.', ALREADY_REMOVED: 'Negara sudah dihapus.', ALREADY_ACTIVE: 'Negara sudah aktif.' };
   const fail = err => toast('Gagal: ' + (ERR[err.message] || err.message || 'tidak dapat terhubung ke server'), 'err');
@@ -40,7 +42,7 @@
   }
   async function loadAll() {
     const d = await api('rfas_admin_load', {});
-    S.me = d.me; S.eco = d.economy; S.news = d.news; S.reg = d.registry;
+    S.me = d.me; S.eco = d.economy; S.news = d.news; S.reg = d.registry; S.media = d.media || [];
     S.states = S.reg.countries.filter(c => c.status === 'active').map(c => ({ id: c.id, name: c.name, div: c.div }));
     S.inflOn = !!S.eco.inflation.on;
   }
@@ -62,13 +64,13 @@
   }
 
   /* ---------- kerangka ---------- */
-  const NAV = [['eco', 'Ekonomi'], ['news', 'Berita'], ['country', 'Country']];
+  const NAV = [['eco', 'Ekonomi'], ['news', 'Berita'], ['country', 'Country'], ['photo', 'Foto']];
   function shell() {
     return `<div class="adm-shell"><aside class="adm-side">
       <div class="adm-brand"><img src="../assets/images/logo.png" alt=""><div><b>RFAS</b><span>Dashboard Admin</span></div></div>
       <nav class="adm-nav">${NAV.map(([k, l]) => `<button data-nav="${k}" class="${S.view === k ? 'on' : ''}">${l}</button>`).join('')}</nav>
       <div class="adm-who"><div><strong>${e(S.me.name || S.me.admin_id)}</strong><small>${e(S.me.admin_id)}</small></div><button class="adm-btn ghost sm" data-act="logout">Keluar</button></div>
-    </aside><main class="adm-main"><div class="adm-top"><h2>${{ eco: 'Ekonomi', news: 'Berita', country: 'Country' }[S.view]}</h2></div><div id="view"></div></main></div>`;
+    </aside><main class="adm-main"><div class="adm-top"><h2>${{ eco: 'Ekonomi', news: 'Berita', country: 'Country', photo: 'Foto' }[S.view]}</h2></div><div id="view"></div></main></div>`;
   }
   function render() {
     const root = $('#root');
@@ -77,7 +79,7 @@
   }
   function drawView() {
     const v = $('#view'); if (!v) return;
-    if (S.view === 'eco') { v.innerHTML = ecoView(); drawAssess(); } else if (S.view === 'news') { v.innerHTML = newsView(); drawNewsList(); } else { v.innerHTML = countryView(); drawCountryList(); fillCountryForm(); }
+    if (S.view === 'eco') { v.innerHTML = ecoView(); drawAssess(); } else if (S.view === 'news') { v.innerHTML = newsView(); drawNewsList(); } else if (S.view === 'country') { v.innerHTML = countryView(); drawCountryList(); fillCountryForm(); } else { v.innerHTML = photoView(); drawQueue(); drawLibrary(); syncKind(); }
     if (window.fxScan) fxScan();
   }
 
@@ -182,6 +184,107 @@
     if (c) { $('#c-name').value = c.name; $('#c-leader').value = c.leader; $('#c-pop').value = String(curPop(c)); $('#c-race').value = c.race; $('#c-id').value = c.id; }
   }
 
+  /* ---------- 4. foto: Footage dan Wall of Fame ---------- */
+  const MAIN_MAX = 1600000, THUMB_MAX = 240000, KB = n => (n < 1024 * 1024 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB');
+  const prettyName = f => f.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim().replace(/(^|\s)(\p{L})/gu, (m, a, c) => a + c.toUpperCase());
+  const loadBitmap = async file => {
+    if (typeof createImageBitmap === 'function') { try { return await createImageBitmap(file); } catch (x) { /* coba cara lain */ } }
+    return new Promise((res, rej) => { const u = URL.createObjectURL(file), im = new Image(), tm = setTimeout(() => rej(new Error('decode')), 20000); im.onload = () => { clearTimeout(tm); res(im); }; im.onerror = () => { clearTimeout(tm); rej(new Error('decode')); }; im.src = u; });
+  };
+  const encode = (canvas, type, q) => new Promise(res => canvas.toBlob(res, type, q));
+  async function render2(bm, maxSide, limit, first) {
+    let w = bm.width || bm.naturalWidth, h = bm.height || bm.naturalHeight, k = Math.min(1, maxSide / Math.max(w, h));
+    for (let round = 0; round < 5; round++) {
+      const cw = Math.max(1, Math.round(w * k)), ch = Math.max(1, Math.round(h * k)), c = document.createElement('canvas'); c.width = cw; c.height = ch;
+      const g = c.getContext('2d'); if (!g) return null;
+      for (const q of [first, first - .08, first - .16, first - .26, first - .36]) {
+        let b = await encode(c, 'image/webp', q);
+        if (!b || b.type !== 'image/webp') { g.clearRect(0, 0, cw, ch); g.fillStyle = '#fff'; g.fillRect(0, 0, cw, ch); g.drawImage(bm, 0, 0, cw, ch); b = await encode(c, 'image/jpeg', q); }
+        else { g.clearRect(0, 0, cw, ch); g.drawImage(bm, 0, 0, cw, ch); b = await encode(c, 'image/webp', q); }
+        if (b && b.size <= limit) return { blob: b, w: cw, h: ch };
+      }
+      k *= .8;
+    }
+    return null;
+  }
+  async function prepareImage(file) {
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error('INVALID_IMAGE');
+    let bm = null; try { bm = await loadBitmap(file); } catch (x) { bm = null; }
+    if (!bm) { if (file.size <= MAIN_MAX) return { main: file, thumb: file.size <= THUMB_MAX ? file : null, w: 0, h: 0 }; throw new Error('FILE_TOO_LARGE'); }
+    const w = bm.width || bm.naturalWidth, h = bm.height || bm.naturalHeight;
+    let main = null, mw = w, mh = h;
+    if (file.size <= 1000000 && Math.max(w, h) <= 2200) main = file;
+    else { const r = await render2(bm, 2000, MAIN_MAX, .88); if (!r) throw new Error('FILE_TOO_LARGE'); main = r.blob; mw = r.w; mh = r.h; }
+    const t = await render2(bm, 520, THUMB_MAX, .8);
+    if (bm.close) bm.close();
+    return { main, thumb: t ? t.blob : null, w: mw, h: mh };
+  }
+  function photoView() {
+    const cn = S.states.slice().sort((a, b) => a.name.localeCompare(b.name));
+    return `<section class="adm-panel"><h3>Unggah foto</h3><div class="adm-form">
+      <div class="adm-grid"><label>Kategori<select id="m-kind"><option value="footage">Footage (karusel di beranda)</option><option value="wof">Wall of Fame (poster)</option></select></label>
+      <label id="m-wt-w" hidden>Jenis poster<select id="m-wtype"><option value="federation">Poster Federasi</option><option value="member">Poster Negara Anggota</option></select></label>
+      <label id="m-cn-w" hidden>Negara<select id="m-country">${cn.map(s => `<option value="${e(s.id)}">${e(s.name)}</option>`).join('')}</select></label>
+      <label>Tahun (opsional)<input id="m-year" maxlength="10"></label></div>
+      <label>Keterangan (opsional, untuk semua foto di unggahan ini)<input id="m-cap" maxlength="500"></label>
+      <div class="dz" id="dz"><span>Tarik foto ke sini, atau</span> <button type="button" class="adm-btn ghost sm" data-act="m-pick">pilih foto</button><input id="m-file" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden></div>
+      <div id="m-queue"></div>
+      <div class="adm-row"><button class="adm-btn" data-act="m-upload" id="m-up" disabled>Unggah semua</button><span class="hint">JPG, PNG, atau WebP. Foto dikecilkan otomatis (maks. 2000 px) supaya ringan; foto langsung tampil di situs setelah terunggah.</span></div></div></section>
+      <div id="m-editbox"></div>
+      <section class="adm-panel"><h3>Pustaka foto</h3><div class="adm-row" style="margin-bottom:.8rem"><div class="chips">${[['', 'Semua'], ['footage', 'Footage'], ['wof', 'Wall of Fame']].map(([k, l]) => `<button type="button" data-act="m-filter" data-k="${k}" class="${S.fM === k ? 'on' : ''}">${l}</button>`).join('')}</div><span class="hint" id="m-count"></span></div><div id="m-grid" class="mgrid"></div></section>`;
+  }
+  function syncKind() {
+    const k = $('#m-kind'); if (!k) return;
+    const wof = k.value === 'wof', mem = wof && $('#m-wtype').value === 'member';
+    $('#m-wt-w').hidden = !wof; $('#m-cn-w').hidden = !mem;
+  }
+  function drawQueue() {
+    const q = $('#m-queue'); if (!q) return;
+    q.innerHTML = S.queue.map((x, i) => `<div class="mq" data-q="${i}"><img src="${e(x.url)}" alt=""><input data-qt maxlength="200" value="${e(x.title)}" placeholder="Judul foto"><span class="mq-s ${x.state}">${e(x.msg)}</span><button type="button" class="adm-btn ghost sm" data-act="m-unq"${x.state === 'jalan' ? ' disabled' : ''}>Buang</button></div>`).join('');
+    $('#m-up').disabled = !S.queue.some(x => x.state === 'siap');
+  }
+  async function addFiles(files) {
+    for (const f of files) {
+      const it = { file: f, url: URL.createObjectURL(f), title: prettyName(f.name), state: 'siap', msg: 'Menyiapkan…', prep: null };
+      S.queue.push(it); it.state = 'proses'; drawQueue();
+      try { it.prep = await prepareImage(f); it.state = 'siap'; it.msg = 'Siap · ' + KB(it.prep.main.size); }
+      catch (err) { it.state = 'gagal'; it.msg = ERR[err.message] || 'Foto tidak bisa diproses.'; }
+      drawQueue();
+    }
+  }
+  async function uploadOne(it, meta) {
+    const fd = new FormData();
+    fd.append('file', it.prep.main, 'foto'); if (it.prep.thumb) fd.append('thumb', it.prep.thumb, 'thumb');
+    fd.append('meta', JSON.stringify(Object.assign({}, meta, { title_id: it.title.trim(), w: it.prep.w, h: it.prep.h })));
+    const r = await fetch('/api/media', { method: 'POST', headers: { 'x-rfas-token': S.token }, body: fd });
+    let j = null; try { j = await r.json(); } catch (x) { /* bukan JSON */ }
+    if (!r.ok) { const er = new Error((j && j.message) || 'HTTP ' + r.status); if (er.message === 'SESSION_INVALID') await signOut('Sesi berakhir. Silakan masukkan ID Admin kembali.'); throw er; }
+    return j;
+  }
+  function drawLibrary() {
+    const g = $('#m-grid'); if (!g) return;
+    const rows = S.media.slice().reverse().filter(m => !S.fM || m.kind === S.fM), name = id => (S.reg.countries.find(c => c.id === id) || {}).name || id;
+    $('#m-count').textContent = `${S.media.filter(m => m.kind === 'footage').length} footage · ${S.media.filter(m => m.kind === 'wof').length} wall of fame`;
+    g.innerHTML = rows.map(m => `<figure class="mc" data-mid="${e(m.id)}"><img src="/media/${e(m.id)}?t=1" alt="${e(m.title_id)}" loading="lazy">
+      <figcaption><b>${e(m.title_id || '(tanpa judul)')}</b><small>${m.kind === 'footage' ? 'Footage' : 'Wall of Fame · ' + (m.wtype === 'federation' ? 'Federasi' : e(name(m.country)))}${m.year ? ' · ' + e(m.year) : ''} · ${KB(m.bytes)}</small>
+      <span class="adm-row" style="gap:.3rem;margin-top:.4rem"><button class="adm-btn ghost sm" data-act="m-edit">Ubah</button><button class="adm-btn danger sm" data-act="m-del">Hapus</button></span></figcaption></figure>`).join('') || '<p class="muted">Belum ada foto dari dashboard.</p>';
+  }
+  function drawEditBox() {
+    const box = $('#m-editbox'); if (!box) return;
+    const m = S.medit && S.media.find(x => x.id === S.medit);
+    if (!m) { box.innerHTML = ''; return; }
+    const cn = S.states.slice().sort((a, b) => a.name.localeCompare(b.name));
+    box.innerHTML = `<section class="adm-panel"><h3>Ubah foto</h3><form id="mf" class="adm-form"><div class="adm-row"><img src="/media/${e(m.id)}?t=1" alt="" style="height:90px"></div>
+      <div class="adm-grid"><label>Kategori<select id="e-kind"><option value="footage"${m.kind === 'footage' ? ' selected' : ''}>Footage</option><option value="wof"${m.kind === 'wof' ? ' selected' : ''}>Wall of Fame</option></select></label>
+      <label>Jenis poster<select id="e-wtype"><option value="federation"${m.wtype !== 'member' ? ' selected' : ''}>Poster Federasi</option><option value="member"${m.wtype === 'member' ? ' selected' : ''}>Poster Negara Anggota</option></select></label>
+      <label>Negara<select id="e-country">${cn.map(s => `<option value="${e(s.id)}"${m.country === s.id ? ' selected' : ''}>${e(s.name)}</option>`).join('')}</select></label>
+      <label>Tahun<input id="e-year" maxlength="10" value="${e(m.year)}"></label>
+      <label>Judul (ID)<input id="e-tid" maxlength="200" value="${e(m.title_id)}"></label><label>Title (EN)<input id="e-ten" maxlength="200" value="${e(m.title_en)}"></label>
+      <label>Keterangan (ID)<input id="e-cid" maxlength="500" value="${e(m.caption_id)}"></label><label>Caption (EN)<input id="e-cen" maxlength="500" value="${e(m.caption_en)}"></label></div>
+      <div class="adm-row"><button class="adm-btn" type="submit">Simpan</button><button type="button" class="adm-btn ghost" data-act="m-ecancel">Batal</button></div></form></section>`;
+    box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   /* ---------- aksi ---------- */
   async function busy(btn, fn) {
     if (btn) btn.disabled = true;
@@ -201,6 +304,28 @@
       await api('rfas_set_assessment', { p_country: id, p_ind: ind, p_note: note });
       S.eco.assessments = S.eco.assessments || {}; S.eco.assessments[id] = Object.assign({}, ind, { note });
       toast('Faktor pendapatan ' + id + ' disimpan.');
+    }),
+    'm-pick': () => $('#m-file').click(),
+    'm-unq': b => { const q = S.queue[Number(b.closest('[data-q]').dataset.q)]; if (q) { try { URL.revokeObjectURL(q.url); } catch (x) { /* abaikan */ } S.queue.splice(S.queue.indexOf(q), 1); } drawQueue(); },
+    'm-filter': b => { S.fM = b.dataset.k; document.querySelectorAll('[data-act=m-filter]').forEach(x => x.classList.toggle('on', x === b)); drawLibrary(); },
+    'm-upload': async b => {
+      const kind = $('#m-kind').value, wtype = kind === 'wof' ? $('#m-wtype').value : '', country = wtype === 'member' ? $('#m-country').value : '';
+      const meta = { kind, wtype, country, year: $('#m-year').value.trim(), caption_id: $('#m-cap').value.trim() };
+      const todo = S.queue.filter(x => x.state === 'siap'); b.disabled = true; let okn = 0;
+      for (const it of todo) {
+        it.state = 'jalan'; it.msg = 'Mengunggah…'; drawQueue();
+        try { await uploadOne(it, meta); it.state = 'ok'; it.msg = 'Terunggah ✓'; okn++; }
+        catch (err) { it.state = 'gagal'; it.msg = ERR[err.message] || err.message || 'Gagal mengunggah'; }
+        drawQueue();
+      }
+      if (okn) { S.queue = S.queue.filter(x => x.state !== 'ok'); await loadAll(); drawQueue(); drawLibrary(); toast(okn + ' foto diunggah dan langsung tampil di situs.'); } else toast('Tidak ada foto yang berhasil diunggah.', 'err');
+    },
+    'm-edit': b => { S.medit = b.closest('[data-mid]').dataset.mid; drawEditBox(); },
+    'm-ecancel': () => { S.medit = ''; drawEditBox(); },
+    'm-del': b => busy(b, async () => {
+      const m = S.media.find(x => x.id === b.closest('[data-mid]').dataset.mid);
+      if (!confirm('Hapus foto "' + (m.title_id || 'tanpa judul') + '" secara permanen?')) return;
+      await api('rfas_media_delete', { p_id: m.id }); await loadAll(); drawLibrary(); toast('Foto dihapus.');
     }),
     'c-edit': b => { S.cedit = b.closest('tr').dataset.cid; fillCountryForm(); $('#cf').scrollIntoView({ behavior: 'smooth', block: 'start' }); },
     'c-cancel': () => { S.cedit = ''; $('#cf').reset(); fillCountryForm(); },
@@ -226,7 +351,7 @@
   };
   document.addEventListener('click', ev => {
     const nav = ev.target.closest('[data-nav]');
-    if (nav) { S.view = nav.dataset.nav; S.cedit = ''; try { history.replaceState(null, '', '#' + S.view); } catch (x) { /* abaikan */ } render(); return; }
+    if (nav) { S.view = nav.dataset.nav; S.cedit = ''; S.medit = ''; try { history.replaceState(null, '', '#' + S.view); } catch (x) { /* abaikan */ } render(); return; }
     const a = ev.target.closest('[data-act]');
     if (a && actions[a.dataset.act]) actions[a.dataset.act](a);
   });
@@ -239,6 +364,16 @@
       tr.querySelector('[data-prev]').textContent = prev(Econ.calc(S.eco, Object.assign({}, a, rowAssess(tr))));
     }
   }
+  function onFiles(ev) {
+    const t = ev.target;
+    if (t.id === 'm-file') { addFiles([...t.files]); t.value = ''; }
+    if (t.id === 'm-kind' || t.id === 'm-wtype') syncKind();
+    if (t.matches && t.matches('[data-qt]')) { const q = S.queue[Number(t.closest('[data-q]').dataset.q)]; if (q) q.title = t.value; }
+  }
+  document.addEventListener('change', onFiles); document.addEventListener('input', onFiles);
+  document.addEventListener('dragover', ev => { if (ev.target.closest && ev.target.closest('#dz')) { ev.preventDefault(); ev.target.closest('#dz').classList.add('over'); } });
+  document.addEventListener('dragleave', ev => { if (ev.target.closest && ev.target.closest('#dz')) ev.target.closest('#dz').classList.remove('over'); });
+  document.addEventListener('drop', ev => { const z = ev.target.closest && ev.target.closest('#dz'); if (!z) return; ev.preventDefault(); z.classList.remove('over'); addFiles([...ev.dataTransfer.files].filter(f => /^image\//.test(f.type))); });
   document.addEventListener('input', onField); document.addEventListener('change', onField);
   document.addEventListener('submit', async ev => {
     ev.preventDefault();
@@ -261,6 +396,11 @@
         await api(editing ? 'rfas_country_renew' : 'rfas_country_add', { p_country: c });
         const name = c.name; S.cedit = ''; await loadAll(); drawView(); toast(editing ? name + ' diperbarui.' : name + ' ditambahkan (divisi ' + DIVNAME[c.id.slice(-4, -3)] + ').');
       });
+    } else if (ev.target.id === 'mf') {
+      const m = S.media.find(x => x.id === S.medit); if (!m) return;
+      const kind = $('#e-kind').value, wtype = kind === 'wof' ? $('#e-wtype').value : '';
+      const meta = { kind, wtype, country: wtype === 'member' ? $('#e-country').value : '', year: $('#e-year').value.trim(), title_id: $('#e-tid').value.trim(), title_en: $('#e-ten').value.trim(), caption_id: $('#e-cid').value.trim(), caption_en: $('#e-cen').value.trim() };
+      busy(ev.target.querySelector('button[type=submit]'), async () => { await api('rfas_media_update', { p_id: m.id, p_meta: meta }); S.medit = ''; await loadAll(); drawEditBox(); drawLibrary(); toast('Foto diperbarui.'); });
     } else if (ev.target.id === 'nf') {
       const n = { status: 'published', featured: false };
       ev.target.querySelectorAll('[data-f]').forEach(x => { n[x.dataset.f] = x.type === 'checkbox' ? x.checked : x.value; });

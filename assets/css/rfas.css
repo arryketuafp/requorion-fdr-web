@@ -108,3 +108,16 @@ body.adm { background: var(--bg); color: var(--silver); font: 400 15px/1.55 Inte
   .adm-who { margin-top: 0; grid-template-columns: 1fr auto; align-items: center; }
   .log li { grid-template-columns: 1fr; gap: .1rem; }
 }
+
+/* foto */
+.dz { border: 1px dashed var(--g-line-hi); padding: 1.4rem; text-align: center; color: #8FA3BF; transition: background .25s, border-color .25s; }
+.dz.over { background: rgba(198, 164, 92, .1); border-color: var(--gold); }
+.mq { display: grid; grid-template-columns: 56px 1fr 11rem auto; gap: .7rem; align-items: center; padding: .45rem 0; border-top: 1px solid rgba(198, 164, 92, .12); }
+.mq img { width: 56px; height: 42px; object-fit: cover; }
+.mq-s { font-size: .8rem; color: #8FA3BF; } .mq-s.ok { color: #2FBF71; } .mq-s.gagal { color: #E0614F; } .mq-s.jalan { color: var(--gold); }
+.mgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem; }
+.mc { margin: 0; border: 1px solid var(--g-line); background: rgba(7, 17, 31, .5); }
+.mc img { display: block; width: 100%; height: 140px; object-fit: cover; }
+.mc figcaption { padding: .6rem .7rem .75rem; }
+.mc b { display: block; font-weight: 500; overflow-wrap: anywhere; } .mc small { display: block; color: #8FA3BF; font-size: .72rem; margin-top: .15rem; }
+@media (max-width: 700px) { .mq { grid-template-columns: 56px 1fr; } .mq-s { grid-column: 2; } }

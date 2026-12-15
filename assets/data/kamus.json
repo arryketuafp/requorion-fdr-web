@@ -181,8 +181,8 @@
    "cat": "ekonomi",
    "pron": "",
    "type": "mata uang",
-   "id": "Satuan mata uang yang dipakai di Federasi.",
-   "en": "The currency unit used in the Federation.",
+   "id": "Mata uang Federasi. Satu Tael Emas ditetapkan bernilai dasar 37,5 gram emas murni (Dekrit Kebijakan Ekonomi Edisi II, Pasal 1).",
+   "en": "The Federation's currency. One Tael Emas is set at a base value of 37.5 grams of pure gold (Economic Policy Decree, Edition II, Article 1).",
    "ex_id": "Pendapatan rata-rata negara anggota adalah 30.000 Tael Emas per tahun.",
    "ex_en": "The average income of a member state is 30,000 Tael Emas per year.",
    "note": ""

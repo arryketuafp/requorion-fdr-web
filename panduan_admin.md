@@ -40,6 +40,8 @@ Indeks Kepuasan Federasi dikelola warga lewat formulir suara di beranda: 1 negar
 
 Bagian **Country** di dashboard: tambah negara (nama negara, nama pemimpin, populasi, ras, ID; divisi otomatis dari angka pertama ID: 1 = Alnitak, 2 = Alnilam, 3 = Mintaka), **Renew** (ubah nama, pemimpin, populasi, ras), **Hapus** (negara hilang dari situs dan tidak bisa memberi suara; datanya tetap tersimpan), dan **Pulihkan**. Populasi diisi dengan angka yang tampil sekarang; pertumbuhan per tahun dihitung otomatis. Perubahan langsung terlihat di beranda, halaman divisi, halaman negara, Ekonomi, dan kuis.
 
+Bagian **Foto** di dashboard: unggah banyak foto sekaligus (tarik-lepas atau pilih berkas; JPG, PNG, WebP). Pilih kategori **Footage** (masuk ke karusel Footage di beranda) atau **Wall of Fame** (poster; pilih Poster Federasi, atau Poster Negara Anggota lalu pilih negaranya), isi tahun dan keterangan bila perlu. Foto dikecilkan otomatis di browser (maks. 2000 px, di bawah 1,6 MB) dan langsung tampil di situs. Di Pustaka foto kamu bisa mengubah judul, keterangan, kategori, atau menghapus foto. Foto disimpan di database D1 (bisa dipindah ke R2 bila jumlah/ukuran foto jadi besar). Foto yang dihapus bisa masih tampil di browser yang sudah menyimpannya hingga 1 hari.
+
 Pemasangan satu kali (Cloudflare Workers):
 1. Workers & Pages -> **D1 SQL database** -> Create (proyek ini memakai database `requorion-db`). Salin **Database ID**-nya.
 2. Di repo, buka `wrangler.jsonc`, ganti `GANTI-DENGAN-DATABASE-ID-D1` dengan Database ID itu, lalu commit. (Binding D1 diatur di file ini; jangan diatur di dashboard karena akan tertimpa saat deploy.) Nama Worker di file itu (`name`) harus sama dengan nama Worker di dashboard.

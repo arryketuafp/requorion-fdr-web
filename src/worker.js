@@ -141,6 +141,117 @@ async function countrySetStatus(ctx, db, k, a, to) {
   return null;
 }
 
+/* ---------- foto: Footage dan Wall of Fame (disimpan di D1; foto sudah dikompres di browser) ---------- */
+const MAX_MAIN = 1700000, MAX_THUMB = 260000, MAX_ROW = 1950000, MAX_ITEMS = 2000;
+const sniff = u8 => {
+  if (u8.length > 12 && u8[0] === 0xFF && u8[1] === 0xD8 && u8[2] === 0xFF) return 'image/jpeg';
+  if (u8.length > 12 && u8[0] === 0x89 && u8[1] === 0x50 && u8[2] === 0x4E && u8[3] === 0x47) return 'image/png';
+  if (u8.length > 12 && u8[0] === 0x52 && u8[1] === 0x49 && u8[2] === 0x46 && u8[3] === 0x46 && u8[8] === 0x57 && u8[9] === 0x45 && u8[10] === 0x42 && u8[11] === 0x50) return 'image/webp';
+  return null;
+};
+const MEDIA_COLS = 'id, kind, title_id, title_en, caption_id, caption_en, wtype, country, year, mime, w, h, bytes, created_at';
+const mediaMeta = r => ({ ...r, created_at: iso(r.created_at) });
+
+async function cleanMediaMeta(ctx, db, m) {
+  m = m && typeof m === 'object' ? m : {};
+  if (!['footage', 'wof'].includes(m.kind)) throw bad('INVALID_KIND');
+  let wtype = '', country = '';
+  if (m.kind === 'wof') {
+    wtype = m.wtype === 'federation' || m.wtype === 'member' ? m.wtype : null;
+    if (wtype === null) throw bad('INVALID_WTYPE');
+    if (wtype === 'member') {
+      country = String(m.country ?? '').trim().toUpperCase();
+      if (!(await registry(ctx, db)).list.some(x => x.id === country)) throw bad('INVALID_COUNTRY');
+    }
+  }
+  const year = str(m.year, 10);
+  if (year && !/^[0-9A-Za-z .\-/]{1,10}$/.test(year)) throw bad('INVALID_YEAR');
+  return { kind: m.kind, wtype, country, year, title_id: str(m.title_id, 200).trim(), title_en: str(m.title_en, 200).trim(), caption_id: str(m.caption_id, 500).trim(), caption_en: str(m.caption_en, 500).trim() };
+}
+
+async function mediaUpload(ctx, request, env) {
+  if (request.method !== 'POST') throw new HttpErr(405, 'METHOD_NOT_ALLOWED');
+  const origin = request.headers.get('origin');
+  if (origin && new URL(origin).host !== new URL(request.url).host) throw new HttpErr(403, 'FORBIDDEN_ORIGIN');
+  const db = env.DB;
+  const k = await auth(db, request.headers.get('x-rfas-token'));
+  if (Number(request.headers.get('content-length') || 0) > 2600000) throw new HttpErr(413, 'TOO_LARGE');
+  let fd;
+  try { fd = await request.formData(); } catch (e) { throw bad('INVALID_FORM'); }
+  const file = fd.get('file'), thumb = fd.get('thumb');
+  if (!file || typeof file === 'string') throw bad('FILE_REQUIRED');
+  if (file.size < 100 || file.size > MAX_MAIN) throw new HttpErr(413, 'FILE_TOO_LARGE');
+  const buf = new Uint8Array(await file.arrayBuffer()), mime = sniff(buf);
+  if (!mime) throw bad('INVALID_IMAGE');
+  let tbuf = null, tmime = null;
+  if (thumb && typeof thumb !== 'string' && thumb.size) {
+    if (thumb.size > MAX_THUMB) throw new HttpErr(413, 'THUMB_TOO_LARGE');
+    tbuf = new Uint8Array(await thumb.arrayBuffer()); tmime = sniff(tbuf);
+    if (!tmime) throw bad('INVALID_IMAGE');
+  }
+  if (buf.length + (tbuf ? tbuf.length : 0) > MAX_ROW) throw new HttpErr(413, 'FILE_TOO_LARGE');
+  let meta;
+  try { meta = JSON.parse(String(fd.get('meta') ?? '{}')); } catch (e) { throw bad('INVALID_JSON'); }
+  const m = await cleanMediaMeta(ctx, db, meta);
+  const n = await db.prepare('SELECT COUNT(*) n FROM rfas_media').first();
+  if (n.n >= MAX_ITEMS) throw new HttpErr(409, 'MEDIA_LIMIT');
+  const dim = v => { const x = Math.round(Number(v)); return Number.isFinite(x) && x > 0 && x < 30000 ? x : 0; };
+  const id = crypto.randomUUID(), now = Date.now();
+  await db.batch([
+    db.prepare(`INSERT INTO rfas_media(id, kind, title_id, title_en, caption_id, caption_en, wtype, country, year, mime, thumb_mime, w, h, bytes, data, thumb, created_at, created_by)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .bind(id, m.kind, m.title_id, m.title_en, m.caption_id, m.caption_en, m.wtype, m.country, m.year, mime, tmime, dim(meta.w), dim(meta.h), buf.length, buf, tbuf, now, pretty(k)),
+    await audit(db, k, 'media_upload', id, { kind: m.kind, title: m.title_id, bytes: buf.length })
+  ]);
+  return json({ id, kind: m.kind });
+}
+
+async function mediaServe(ctx, request, env, id) {
+  const url = new URL(request.url), wantThumb = url.searchParams.get('t') === '1';
+  const etag = '"' + id + (wantThumb ? '-t' : '') + '"';
+  /* cache browser 1 hari (bukan 1 tahun): foto yang dihapus admin ikut hilang dalam waktu singkat */
+  const hdr = { 'cache-control': 'public, max-age=86400', etag, 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox" };
+  if (request.headers.get('if-none-match') === etag) {
+    const ex = await env.DB.prepare('SELECT 1 x FROM rfas_media WHERE id = ?').bind(id).first();
+    return ex ? new Response(null, { status: 304, headers: hdr }) : json({ message: 'NOT_FOUND' }, 404);
+  }
+  const r = await env.DB.prepare('SELECT mime, thumb_mime, data, thumb FROM rfas_media WHERE id = ?').bind(id).first();
+  if (!r) return json({ message: 'NOT_FOUND' }, 404);
+  const useThumb = wantThumb && r.thumb;
+  const body = new Uint8Array(useThumb ? r.thumb : r.data);
+  return new Response(request.method === 'HEAD' ? null : body, { status: 200, headers: { ...hdr, 'content-type': useThumb ? r.thumb_mime : r.mime, 'content-length': String(body.length) } });
+}
+
+async function publicMedia(db) {
+  const rows = (await db.prepare(`SELECT ${MEDIA_COLS} FROM rfas_media ORDER BY created_at`).all()).results;
+  return {
+    footage: rows.filter(r => r.kind === 'footage').map(r => ({ id: r.id, src: '/media/' + r.id, alt: r.title_id || r.title_en || 'Requorion Footage', alt_en: r.title_en || r.title_id || '' })),
+    wof: rows.filter(r => r.kind === 'wof').map(r => ({ id: r.id, src: '/media/' + r.id, thumb: '/media/' + r.id + '?t=1', title: { id: r.title_id, en: r.title_en || r.title_id }, caption: { id: r.caption_id, en: r.caption_en || r.caption_id },
+      type: r.wtype, country: r.country, countryName: '', year: r.year, dbid: r.id }))
+  };
+}
+
+async function mediaUpdate(ctx, db, k, a) {
+  const id = String(a.p_id ?? '');
+  const cur = await db.prepare('SELECT id FROM rfas_media WHERE id = ?').bind(id).first();
+  if (!cur) throw new HttpErr(404, 'MEDIA_NOT_FOUND');
+  const m = await cleanMediaMeta(ctx, db, a.p_meta);
+  await db.batch([
+    db.prepare('UPDATE rfas_media SET kind = ?, title_id = ?, title_en = ?, caption_id = ?, caption_en = ?, wtype = ?, country = ?, year = ? WHERE id = ?')
+      .bind(m.kind, m.title_id, m.title_en, m.caption_id, m.caption_en, m.wtype, m.country, m.year, id),
+    await audit(db, k, 'media_update', id, { kind: m.kind, title: m.title_id })
+  ]);
+  return null;
+}
+
+async function mediaDelete(db, k, a) {
+  const id = String(a.p_id ?? '');
+  const cur = await db.prepare('SELECT title_id, kind FROM rfas_media WHERE id = ?').bind(id).first();
+  if (!cur) throw new HttpErr(404, 'MEDIA_NOT_FOUND');
+  await db.batch([db.prepare('DELETE FROM rfas_media WHERE id = ?').bind(id), await audit(db, k, 'media_delete', id, { kind: cur.kind, title: cur.title_id })]);
+  return null;
+}
+
 /* ---------- publik ---------- */
 async function publicEconomy(db) {
   const s = await db.prepare('SELECT * FROM rfas_settings WHERE id = 1').first();
@@ -225,7 +336,8 @@ async function adminLoad(ctx, db, k) {
   }));
   const log = (await db.prepare('SELECT * FROM rfas_audit ORDER BY id DESC LIMIT 40').all()).results.map(r => ({ ...r, at: iso(r.at), detail: r.detail ? JSON.parse(r.detail) : null }));
   const reg = await registry(ctx, db), wk = await weekInfo(ctx);
-  return { me: { admin_id: me.admin_id, name: me.display_name }, economy: await publicEconomy(db), news, audit: log,
+  const media = (await db.prepare(`SELECT ${MEDIA_COLS} FROM rfas_media ORDER BY created_at`).all()).results.map(mediaMeta);
+  return { media, me: { admin_id: me.admin_id, name: me.display_name }, economy: await publicEconomy(db), news, audit: log,
     registry: { countries: reg.list.map(c => ({ id: c.id, name: c.name, leader: c.leader, pop: c.pop, race: c.race, div: c.div, status: c.status, fromBase: c.fromBase })), year: wk.year, perYear: reg.growth.perYear, baseYear: reg.growth.baseYear } };
 }
 
@@ -320,6 +432,8 @@ const PUBLIC = {
   rfas_public_economy: (c, db) => publicEconomy(db),
   rfas_public_news: (c, db) => publicNews(db),
   rfas_public_countries: (c, db) => publicCountries(db),
+  rfas_public_media: (c, db) => publicMedia(db),
+  rfas_public_site: async (c, db) => ({ news: await publicNews(db), countries: await publicCountries(db), media: await publicMedia(db) }),
   rfas_sat_status: (c, db) => satStatus(c, db),
   rfas_sat_vote: (c, db, a) => satVote(c, db, a),
   rfas_login: (c, db, a) => login(c, db, a)
@@ -329,6 +443,8 @@ const ADMIN = {
   rfas_admin_load: (c, db, k) => adminLoad(c, db, k),
   rfas_set_inflation: (c, db, k, a) => setInflation(db, k, a),
   rfas_set_assessment: (c, db, k, a) => setAssessment(c, db, k, a),
+  rfas_media_update: (c, db, k, a) => mediaUpdate(c, db, k, a),
+  rfas_media_delete: (c, db, k, a) => mediaDelete(db, k, a),
   rfas_country_add: (c, db, k, a) => countryAdd(c, db, k, a),
   rfas_country_renew: (c, db, k, a) => countryRenew(c, db, k, a),
   rfas_country_remove: (c, db, k, a) => countrySetStatus(c, db, k, a, 'removed'),
@@ -363,8 +479,20 @@ async function onRequestPost(ctx) {
 }
 /* Hanya /api/* yang masuk ke Worker (lihat run_worker_first di wrangler.jsonc); selain itu disajikan sebagai file statis. */
 export default {
-  async fetch(request, env) {
-    const m = new URL(request.url).pathname.match(/^\/api\/rpc\/([A-Za-z0-9_]+)\/?$/);
+  async fetch(request, env, ectx) {
+    const path = new URL(request.url).pathname;
+    try {
+      if (path === '/api/media') return await mediaUpload({ request, env }, request, env);
+      const mm = path.match(/^\/media\/([0-9a-f-]{36})$/);
+      if (mm) {
+        if (request.method !== 'GET' && request.method !== 'HEAD') return json({ message: 'METHOD_NOT_ALLOWED' }, 405);
+        return await mediaServe(ectx || {}, request, env, mm[1]);
+      }
+    } catch (e) {
+      if (e instanceof HttpErr) return json({ message: e.message }, e.status);
+      return json({ message: 'SERVER_ERROR' }, 500);
+    }
+    const m = path.match(/^\/api\/rpc\/([A-Za-z0-9_]+)\/?$/);
     if (!m) return env.ASSETS.fetch(request);
     if (request.method !== 'POST') return json({ message: 'METHOD_NOT_ALLOWED' }, 405);
     return onRequestPost({ request, env, params: { fn: m[1] } });

@@ -54,3 +54,5 @@ html.vw-open { overflow: hidden; }
 .mapw img { cursor: zoom-in; }
 .mapedition { text-align: center; font: .7rem ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: .14em; color: #8FA3BF; margin: .6rem 0 0; }
 @media (max-width: 640px) { .vw-stage { padding: 1rem .6rem 0; } .vw-n { display: none; } .vw-bar { flex-direction: column; align-items: flex-start; } }
+
+#gal img { cursor: zoom-in; }

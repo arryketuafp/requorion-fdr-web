@@ -28,9 +28,11 @@ const Rfas = (() => {
   }
   async function siteData(path) {
     const D = await json(path);
-    const [n, c] = await Promise.all([rpc('rfas_public_news', {}, 3000).catch(() => null), rpc('rfas_public_countries', {}, 3000).catch(() => null)]);
-    if (Array.isArray(n) && n.length) D.news = n.slice().reverse().concat(D.news || []); /* berita dashboard = terbaru, tampil paling atas */
-    return mergeCountries(D, c && typeof c === 'object' ? c : null);
+    const S = await rpc('rfas_public_site', {}, 4000).catch(() => null);
+    if (!S) return D;
+    if (Array.isArray(S.news) && S.news.length) D.news = S.news.slice().reverse().concat(D.news || []); /* berita dashboard = terbaru, tampil paling atas */
+    if (S.media) { D.gallery = (D.gallery || []).concat(S.media.footage.map(f => ({ src: f.src, alt: f.alt }))); D.media = S.media.wof; }
+    return mergeCountries(D, S.countries && typeof S.countries === 'object' ? S.countries : null);
   }
   async function economy(path) {
     try { const E = await rpc('rfas_public_economy', {}, 3500); if (E && E.model && E.inflation) return E; } catch (e) { /* jatuh ke file statis */ }
