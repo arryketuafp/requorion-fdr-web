@@ -1,0 +1,16 @@
+.assetsignore
+wrangler.jsonc
+src
+d1
+tools
+functions
+supabase
+.git
+.github
+.wrangler
+node_modules
+panduan_admin.md
+Ekonomi_Requorion.xlsx
+STATUS_PROYEK_REQUORION.md
+v8_KODE_siap-diuji_JANGAN-DIUPLOAD-DULU.zip
+v8_SKRIP-UJI.zip

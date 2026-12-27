@@ -31,24 +31,31 @@ Semua teks ada di `assets/data/scorius.json` (id dan en).
 ## 7. Perlu diganti sebelum/sesudah domain final
 Tag pratinjau tautan (`og:image`) di `index.html` sebaiknya memakai alamat lengkap, misalnya `https://requorion-fdr-web.netlify.app/assets/images/og-image.jpg` (sudah diisi).
 
-## 8. Dashboard admin RFAS (Cloudflare Pages + D1)
+## 8. Dashboard admin RFAS (Cloudflare Workers + D1)
 Alamat: `/admin/` (menu "Dashboard Admin" di navbar, setelah Join Us). Masuk hanya dengan **ID Admin** (tanpa kata sandi). Hanya ID yang terdaftar di tabel `rfas_admins` yang bisa masuk; 8 ID salah dalam 15 menit dari satu perangkat = diblokir sementara.
-Dashboard hanya berisi dua bagian:
-- **Ekonomi:** inflasi global (ON/OFF, tarif, riwayat) dan faktor pendapatan tiap negara (enam indikator Baik/Normal/Buruk). Pendapatan rata-rata negara 30.000 Tael Emas; faktor pendapatan menggeser angka itu, inflasi membaginya menjadi pendapatan riil.
-- **Berita:** input berita (langsung terbit), hapus, dan tentukan Hotline (pita berita kilat).
+
+Dashboard berisi empat bagian: **Ekonomi**, **Berita**, **Country**, dan **Foto**.
+
+- **Ekonomi:** pendapatan rata-rata negara 30.000 Tael Emas. Setiap negara punya **enam indikator** (Industri, Perdagangan, Infrastruktur, SDM, Stabilitas, Eksternal) dengan lima tingkat: *Sangat baik, Baik, Normal, Buruk, Sangat buruk*. Semua "Sangat baik" memberi total **+90%**; total faktor dibatasi antara **−90% dan +90%**.
+- **Inflasi / deflasi:** mode harga bisa **OFF**, **INFLASI**, atau **DEFLASI**. Pada mode inflasi, harga naik dan pendapatan riil turun. Pada mode deflasi, harga turun dan pendapatan riil naik. Bila deflasi mencapai **75%**, dashboard menampilkan peringatan; peringatan ini tidak mengubah mode secara otomatis, keputusan tetap di tangan admin.
+- **Kas negara:** admin mengisi kas awal tiap negara. Setiap pergantian tahun Requorion (Kamis 00.00 WIB), server otomatis menambah kas sebesar **pendapatan riil** negara; setiap tahun hanya dikreditkan sekali. Admin dapat mengurangi kas dengan mencatat alasannya. Kas tidak bisa minus. Setiap perubahan tercatat di riwayat kas negara.
+- **Berita:** input berita (langsung terbit), hapus, dan tentukan Hotline (pita berita kilat). Kategori **Dekret, Titah, Peraturan Kekaisaran**, dan **Peraturan Menteri** tidak tampil di berita; kategori ini masuk ke **Arsip Kekaisaran**. Berita lama yang terbit sebelum dashboard dapat **disembunyikan** (bisa dipulihkan) atau **Hotline-nya dilepas**.
+- **Komentar berita:** pengunjung dapat berkomentar tanpa login dengan memilih nama negara. Batasannya: maks. **100 karakter** per komentar, maks. **10 komentar per negara per hari** (WIB), dan komentar yang sama tidak bisa dikirim dua kali dalam waktu singkat. Admin dapat menghapus komentar yang tidak pantas.
+
 Indeks Kepuasan Federasi dikelola warga lewat formulir suara di beranda: 1 negara = 1 suara per minggu (Kamis 00.00 WIB sampai Kamis berikutnya, sama dengan satu tahun Requorion); nilai = persen suara "Puas".
 
-Bagian **Country** di dashboard: tambah negara (nama negara, nama pemimpin, populasi, ras, ID; divisi otomatis dari angka pertama ID: 1 = Alnitak, 2 = Alnilam, 3 = Mintaka), **Renew** (ubah nama, pemimpin, populasi, ras), **Hapus** (negara hilang dari situs dan tidak bisa memberi suara; datanya tetap tersimpan), dan **Pulihkan**. Populasi diisi dengan angka yang tampil sekarang; pertumbuhan per tahun dihitung otomatis. Perubahan langsung terlihat di beranda, halaman divisi, halaman negara, Ekonomi, dan kuis.
+Bagian **Country** di dashboard: tambah negara dengan mengisi **nama negara, nama pemimpin, populasi, ras, kode 3 huruf, dan divisi** (1 = Alnitak, 2 = Alnilam, 3 = Mintaka). **ID dibuat otomatis**, misalnya `RQ-ABC-1001`: kode 3 huruf dan angka pertama (divisi) diisi sistem dari pilihan admin, lalu tiga digit nomor urut melanjutkan nomor terakhir di divisi itu. Kode dan nomor yang pernah dipakai **tidak pernah dipakai ulang**, termasuk negara yang sudah dihapus, dan kode harus unik. Selain itu tersedia **Renew** (ubah nama, pemimpin, populasi, ras), **Hapus** (negara hilang dari situs dan tidak bisa memberi suara; datanya tetap tersimpan), dan **Pulihkan**. Populasi diisi dengan angka yang tampil sekarang; pertumbuhan per tahun dihitung otomatis. Perubahan langsung terlihat di beranda, halaman divisi, halaman negara, Ekonomi, dan kuis.
 
 Bagian **Foto** di dashboard: unggah banyak foto sekaligus (tarik-lepas atau pilih berkas; JPG, PNG, WebP). Pilih kategori **Footage** (masuk ke karusel Footage di beranda) atau **Wall of Fame** (poster; pilih Poster Federasi, atau Poster Negara Anggota lalu pilih negaranya), isi tahun dan keterangan bila perlu. Foto dikecilkan otomatis di browser (maks. 2000 px, di bawah 1,6 MB) dan langsung tampil di situs. Di Pustaka foto kamu bisa mengubah judul, keterangan, kategori, atau menghapus foto. Foto disimpan di database D1 (bisa dipindah ke R2 bila jumlah/ukuran foto jadi besar). Foto yang dihapus bisa masih tampil di browser yang sudah menyimpannya hingga 1 hari.
 
 Pemasangan satu kali (Cloudflare Workers):
 1. Workers & Pages -> **D1 SQL database** -> Create (proyek ini memakai database `requorion-db`). Salin **Database ID**-nya.
-2. Di repo, buka `wrangler.jsonc`, ganti `GANTI-DENGAN-DATABASE-ID-D1` dengan Database ID itu, lalu commit. (Binding D1 diatur di file ini; jangan diatur di dashboard karena akan tertimpa saat deploy.) Nama Worker di file itu (`name`) harus sama dengan nama Worker di dashboard.
-3. Di D1 -> tab **Console**, tempel isi `d1/schema.sql`, jalankan.
+2. Di repo, buka `wrangler.jsonc`, ganti `GANTI-DENGAN-DATABASE-ID-D1` dengan Database ID itu, lalu commit. (Binding D1 diatur di file ini; jangan diatur di dashboard karena akan tertimpa saat deploy.) Nama Worker di file itu (`name`) harus sama dengan nama Worker di dashboard. Jadwal kas negara (`triggers.crons`) juga diatur di file ini.
+3. Di D1 -> tab **Console**, tempel isi `d1/schema.sql`, jalankan. Database versi 7 dimigrasikan **otomatis** oleh Worker saat pertama kali dipakai setelah rilis versi 8 (tidak perlu menjalankan `d1/migrate_v8.sql` secara manual).
 4. Daftarkan admin di D1 Console: `INSERT OR REPLACE INTO rfas_admins (admin_key, admin_id, display_name, active) VALUES ('RQ-XXX-0000(A)', 'RQ-XXX-0000 (A)', 'Nama', 1);` (admin_key = ID tanpa spasi, huruf besar).
 5. Mencabut admin: `UPDATE rfas_admins SET active = 0 WHERE admin_key = 'RQ-XXX-0000(A)';`
-File `.assetsignore` menjaga `src/`, `d1/`, `tools/`, dan `wrangler.jsonc` tidak ikut disajikan sebagai file publik; jangan dihapus.
+
+File `.assetsignore` menjaga `src/`, `d1/`, `tools/`, `functions/`, `supabase/`, dan `wrangler.jsonc` tidak ikut disajikan sebagai file publik; jangan dihapus.
 
 `assets/data/economy.json` hanya cadangan bila server tidak terjangkau.
 

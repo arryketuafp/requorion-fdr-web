@@ -16,5 +16,7 @@
       "database_name": "requorion-db",
       "database_id": "8471fa45-bc3a-4aec-be63-b1f488b0ab81"
     }
-  ]
+  ],
+  // Kamis 00.00 WIB = Rabu 17.00 UTC: server menambah kas negara tiap pergantian tahun Requorion
+  "triggers": { "crons": ["0 17 * * 3"] }
 }

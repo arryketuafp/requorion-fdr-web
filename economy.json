@@ -1,0 +1,91 @@
+{
+ "currency": "Tael Emas",
+ "updated": "",
+ "baseIncome": 30000,
+ "provisionalBaseIncome": 30000,
+ "inflation": {
+  "on": false,
+  "rate": 0,
+  "mode": "inflation"
+ },
+ "inflationHistory": [],
+ "model": {
+  "indicators": [
+   {
+    "id": "industry",
+    "good": 15,
+    "bad": -10,
+    "vgood": 22,
+    "vbad": -18
+   },
+   {
+    "id": "trade",
+    "good": 12,
+    "bad": -10,
+    "vgood": 18,
+    "vbad": -18
+   },
+   {
+    "id": "infra",
+    "good": 10,
+    "bad": -8,
+    "vgood": 15,
+    "vbad": -14
+   },
+   {
+    "id": "hr",
+    "good": 8,
+    "bad": -7,
+    "vgood": 12,
+    "vbad": -12
+   },
+   {
+    "id": "stability",
+    "good": 5,
+    "bad": -10,
+    "vgood": 8,
+    "vbad": -18
+   },
+   {
+    "id": "external",
+    "good": 10,
+    "bad": -15,
+    "vgood": 15,
+    "vbad": -25
+   }
+  ],
+  "health": {
+   "base": 70,
+   "adjWeight": 0.5,
+   "inflationWeight": 0.5
+  },
+  "bands": [
+   {
+    "min": 80,
+    "id": "prosperity",
+    "color": "#2FBF71"
+   },
+   {
+    "min": 60,
+    "id": "stable",
+    "color": "#9AD14F"
+   },
+   {
+    "min": 40,
+    "id": "warning",
+    "color": "#E6C229"
+   },
+   {
+    "min": 20,
+    "id": "recession",
+    "color": "#F28C28"
+   },
+   {
+    "min": 0,
+    "id": "depression",
+    "color": "#D63B3B"
+   }
+  ]
+ },
+ "assessments": {}
+}
