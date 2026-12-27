@@ -37,10 +37,10 @@ Alamat: `/admin/` (menu "Dashboard Admin" di navbar, setelah Join Us). Masuk han
 Dashboard berisi empat bagian: **Ekonomi**, **Berita**, **Country**, dan **Foto**.
 
 - **Ekonomi:** pendapatan rata-rata negara 30.000 Tael Emas. Setiap negara punya **enam indikator** (Industri, Perdagangan, Infrastruktur, SDM, Stabilitas, Eksternal) dengan lima tingkat: *Sangat baik, Baik, Normal, Buruk, Sangat buruk*. Semua "Sangat baik" memberi total **+90%**; total faktor dibatasi antara **−90% dan +90%**.
-- **Inflasi / deflasi:** mode harga bisa **OFF**, **INFLASI**, atau **DEFLASI**. Pada mode inflasi, harga naik dan pendapatan riil turun. Pada mode deflasi, harga turun dan pendapatan riil naik. Bila deflasi mencapai **75%**, dashboard menampilkan peringatan; peringatan ini tidak mengubah mode secara otomatis, keputusan tetap di tangan admin.
-- **Kas negara:** admin mengisi kas awal tiap negara. Setiap pergantian tahun Requorion (Kamis 00.00 WIB), server otomatis menambah kas sebesar **pendapatan riil** negara; setiap tahun hanya dikreditkan sekali. Admin dapat mengurangi kas dengan mencatat alasannya. Kas tidak bisa minus. Setiap perubahan tercatat di riwayat kas negara.
+- **Inflasi / deflasi:** mode harga bisa **OFF**, **INFLASI**, atau **DEFLASI**. Pada mode inflasi, harga naik dan pendapatan riil turun. Pada mode deflasi, harga turun dan pendapatan riil naik. Bila **inflasi** mencapai **75%**, dashboard menampilkan peringatan untuk mempertimbangkan beralih ke mode DEFLASI; peringatan ini tidak mengubah mode secara otomatis, keputusan tetap di tangan admin.
+- **Kas negara:** admin mengisi kas awal tiap negara. Setiap pergantian tahun Requorion (Kamis 00.00 WIB / Rabu 17.00 UTC via Cron Trigger), server otomatis menambah kas sebesar **pendapatan riil** negara; setiap tahun hanya dikreditkan sekali (juga otomatis menyusul saat data ekonomi dibuka). Admin dapat mengurangi kas dengan mencatat alasannya. Kas tidak bisa minus. Setiap perubahan tercatat di riwayat kas negara.
 - **Berita:** input berita (langsung terbit), hapus, dan tentukan Hotline (pita berita kilat). Kategori **Dekret, Titah, Peraturan Kekaisaran**, dan **Peraturan Menteri** tidak tampil di berita; kategori ini masuk ke **Arsip Kekaisaran**. Berita lama yang terbit sebelum dashboard dapat **disembunyikan** (bisa dipulihkan) atau **Hotline-nya dilepas**.
-- **Komentar berita:** pengunjung dapat berkomentar tanpa login dengan memilih nama negara. Batasannya: maks. **100 karakter** per komentar, maks. **10 komentar per negara per hari** (WIB), dan komentar yang sama tidak bisa dikirim dua kali dalam waktu singkat. Admin dapat menghapus komentar yang tidak pantas.
+- **Komentar berita:** pengunjung dapat berkomentar tanpa login dengan memilih nama negara. Batasannya: maks. **100 karakter** per komentar, maks. **10 komentar per negara per hari** (WIB), dan komentar yang sama tidak bisa dikirim dua kali dalam 10 menit (ditambah batas per perangkat). Admin dapat menghapus komentar yang tidak pantas.
 
 Indeks Kepuasan Federasi dikelola warga lewat formulir suara di beranda: 1 negara = 1 suara per minggu (Kamis 00.00 WIB sampai Kamis berikutnya, sama dengan satu tahun Requorion); nilai = persen suara "Puas".
 
@@ -50,12 +50,12 @@ Bagian **Foto** di dashboard: unggah banyak foto sekaligus (tarik-lepas atau pil
 
 Pemasangan satu kali (Cloudflare Workers):
 1. Workers & Pages -> **D1 SQL database** -> Create (proyek ini memakai database `requorion-db`). Salin **Database ID**-nya.
-2. Di repo, buka `wrangler.jsonc`, ganti `GANTI-DENGAN-DATABASE-ID-D1` dengan Database ID itu, lalu commit. (Binding D1 diatur di file ini; jangan diatur di dashboard karena akan tertimpa saat deploy.) Nama Worker di file itu (`name`) harus sama dengan nama Worker di dashboard. Jadwal kas negara (`triggers.crons`) juga diatur di file ini.
-3. Di D1 -> tab **Console**, tempel isi `d1/schema.sql`, jalankan. Database versi 7 dimigrasikan **otomatis** oleh Worker saat pertama kali dipakai setelah rilis versi 8 (tidak perlu menjalankan `d1/migrate_v8.sql` secara manual).
+2. Di repo, buka `wrangler.jsonc`, pastikan `database_id` sesuai Database ID `requorion-db` (sudah diisi untuk proyek ini). Binding D1 dan jadwal kas negara (`triggers.crons`: `0 17 * * 3` UTC = Kamis 00.00 WIB) diatur di file ini; jangan diatur manual di dashboard karena akan tertimpa saat deploy. Nama Worker di file itu (`name`) harus sama dengan nama Worker di dashboard.
+3. Untuk database **baru/kosong**: di D1 -> tab **Console**, tempel isi `d1/schema.sql`, jalankan. Untuk database **v7 yang sudah ada**: Worker memigrasikan otomatis lewat `src/migrate.js` saat pertama kali diakses setelah rilis v8 (tetap disarankan cadangkan DB terlebih dulu; `d1/migrate_v8.sql` tersedia sebagai acuan/opsi manual — bagian `ALTER` hanya boleh dijalankan sekali).
 4. Daftarkan admin di D1 Console: `INSERT OR REPLACE INTO rfas_admins (admin_key, admin_id, display_name, active) VALUES ('RQ-XXX-0000(A)', 'RQ-XXX-0000 (A)', 'Nama', 1);` (admin_key = ID tanpa spasi, huruf besar).
 5. Mencabut admin: `UPDATE rfas_admins SET active = 0 WHERE admin_key = 'RQ-XXX-0000(A)';`
 
-File `.assetsignore` menjaga `src/`, `d1/`, `tools/`, `functions/`, `supabase/`, dan `wrangler.jsonc` tidak ikut disajikan sebagai file publik; jangan dihapus.
+File `.assetsignore` menjaga `src/`, `d1/`, `tools/`, `functions/`, `supabase/`, `wrangler.jsonc`, `panduan_admin.md`, `Ekonomi_Requorion.xlsx`, `STATUS_PROYEK_REQUORION.md`, dan berkas `.zip` tidak ikut disajikan sebagai file publik; jangan dihapus (dan pastikan namanya diawali titik: `.assetsignore`, bukan `download`).
 
 `assets/data/economy.json` hanya cadangan bila server tidak terjangkau.
 
