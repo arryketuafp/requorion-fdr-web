@@ -109,7 +109,24 @@
       <td>${num(r.balance)}</td><td>${num(Econ.calc(S.eco, (S.eco.assessments || {})[r.country_id]).real)}</td><td>${r.last_year}</td><td><button class="adm-btn ghost sm" data-act="t-log">Riwayat</button></td></tr>`).join('')
       || '<tr><td colspan="5" class="muted">Belum ada negara dengan kas. Atur kas awal di atas.</td></tr>';
   }
-  const parseAmount = v => { let t = String(v).replace(/[^0-9.,]/g, ''); if (t.includes(',') && t.includes('.')) t = t.replace(/\./g, '').replace(',', '.'); else if (t.includes(',')) t = t.replace(',', '.'); else if ((t.match(/\./g) || []).length > 1) t = t.replace(/\./g, ''); return Number(t); };
+  const parseAmount = v => {
+    const raw = String(v ?? '').trim();
+    if (!raw || raw.startsWith('-') || /[−]/.test(raw)) return NaN;
+    let t = raw.replace(/[^0-9.,]/g, '');
+    if (!t) return NaN;
+    const hasC = t.includes(','), hasD = t.includes('.');
+    if (hasC && hasD) {
+      if (t.lastIndexOf(',') > t.lastIndexOf('.')) t = t.replace(/\./g, '').replace(',', '.');
+      else t = t.replace(/,/g, '');
+    } else if (hasC) {
+      if (/^\d{1,3}(,\d{3})+$/.test(t)) t = t.replace(/,/g, '');
+      else t = t.replace(',', '.');
+    } else if (hasD) {
+      if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+    }
+    const n = Number(t);
+    return Number.isFinite(n) ? n : NaN;
+  };
   const prev = c => `${Econ.pct(c.adj)} · nominal ${num(c.nominal)} · riil ${num(c.real)} · indeks ${c.index}`;
   function ecoView() {
     const E = S.eco, hist = (E.inflationHistory || []).slice().reverse().slice(0, 12);
@@ -210,10 +227,10 @@
         <label>Nama pemimpin<input id="c-leader" maxlength="120" required></label>
         <label>Populasi (angka saat ini)<input id="c-pop" inputmode="numeric" required></label>
         <label>Ras<input id="c-race" maxlength="60" required></label>
-        <label>Kode negara (3 huruf)<input id="c-code" maxlength="3" required autocapitalize="characters" spellcheck="false"></label>
+        <label>Kode negara (3 huruf)<input id="c-code" maxlength="3" pattern="[A-Za-z0-9]{3}" required autocapitalize="characters" spellcheck="false"></label>
         <label>Divisi<select id="c-div"><option value="1">Alnitak (angka depan 1)</option><option value="2">Alnilam (angka depan 2)</option><option value="3">Mintaka (angka depan 3)</option></select></label></div>
       <p class="hint" id="c-prev"></p>
-      <p class="hint" id="c-hint">ID dibuat otomatis: RQ-KODE-[divisi][nomor urut]. Nomor melanjutkan yang terakhir di divisi itu dan tidak pernah dipakai ulang, termasuk milik negara yang dihapus. Populasi diisi dengan angka yang tampil sekarang.</p>
+      <p class="hint" id="c-hint">ID dibuat otomatis: RQ-KODE-[divisi][nomor urut]. Kode 3 karakter harus unik; kode dan nomor urut tidak pernah dipakai ulang, termasuk milik negara yang dihapus. Populasi diisi dengan angka yang tampil sekarang.</p>
       <div class="adm-row"><button class="adm-btn" type="submit" id="c-btn">Tambah negara</button><button type="button" class="adm-btn ghost" data-act="c-cancel" id="c-cancel" hidden>Batal</button></div></form></section>
       <section class="adm-panel"><h3>Daftar negara</h3><p class="hint" id="c-count" style="margin-bottom:.8rem"></p>
       <div class="adm-row" style="margin-bottom:.8rem"><input data-flt="fC.q" placeholder="Cari nama atau ID…" value="${e(S.fC.q)}" style="max-width:260px">
@@ -253,18 +270,27 @@
   const prettyName = f => f.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim().replace(/(^|\s)(\p{L})/gu, (m, a, c) => a + c.toUpperCase());
   const loadBitmap = async file => {
     if (typeof createImageBitmap === 'function') { try { return await createImageBitmap(file); } catch (x) { /* coba cara lain */ } }
-    return new Promise((res, rej) => { const u = URL.createObjectURL(file), im = new Image(), tm = setTimeout(() => rej(new Error('decode')), 20000); im.onload = () => { clearTimeout(tm); res(im); }; im.onerror = () => { clearTimeout(tm); rej(new Error('decode')); }; im.src = u; });
+    return new Promise((res, rej) => { const u = URL.createObjectURL(file), im = new Image(), done = () => { clearTimeout(tm); URL.revokeObjectURL(u); }, tm = setTimeout(() => { done(); rej(new Error('decode')); }, 20000); im.onload = () => { done(); res(im); }; im.onerror = () => { done(); rej(new Error('decode')); }; im.src = u; });
   };
   const encode = (canvas, type, q) => new Promise(res => canvas.toBlob(res, type, q));
   async function render2(bm, maxSide, limit, first) {
     let w = bm.width || bm.naturalWidth, h = bm.height || bm.naturalHeight, k = Math.min(1, maxSide / Math.max(w, h));
+    let useWebp = null;
     for (let round = 0; round < 5; round++) {
       const cw = Math.max(1, Math.round(w * k)), ch = Math.max(1, Math.round(h * k)), c = document.createElement('canvas'); c.width = cw; c.height = ch;
       const g = c.getContext('2d'); if (!g) return null;
+      if (useWebp === null) {
+        g.drawImage(bm, 0, 0, cw, ch);
+        const probe = await encode(c, 'image/webp', first);
+        useWebp = !!(probe && probe.type === 'image/webp');
+        if (useWebp && probe.size <= limit) return { blob: probe, w: cw, h: ch };
+        if (!useWebp) { g.fillStyle = '#fff'; g.fillRect(0, 0, cw, ch); g.drawImage(bm, 0, 0, cw, ch); }
+      } else {
+        if (!useWebp) { g.fillStyle = '#fff'; g.fillRect(0, 0, cw, ch); }
+        g.drawImage(bm, 0, 0, cw, ch);
+      }
       for (const q of [first, first - .08, first - .16, first - .26, first - .36]) {
-        let b = await encode(c, 'image/webp', q);
-        if (!b || b.type !== 'image/webp') { g.clearRect(0, 0, cw, ch); g.fillStyle = '#fff'; g.fillRect(0, 0, cw, ch); g.drawImage(bm, 0, 0, cw, ch); b = await encode(c, 'image/jpeg', q); }
-        else { g.clearRect(0, 0, cw, ch); g.drawImage(bm, 0, 0, cw, ch); b = await encode(c, 'image/webp', q); }
+        const b = await encode(c, useWebp ? 'image/webp' : 'image/jpeg', q);
         if (b && b.size <= limit) return { blob: b, w: cw, h: ch };
       }
       k *= .8;

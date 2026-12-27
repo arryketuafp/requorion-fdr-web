@@ -177,13 +177,16 @@ def convert(path):
     model = eco.get('model')
     if not model:
         sys.exit('assets/data/economy.json tidak ditemukan atau tidak punya bagian "model". Pulihkan file itu dulu.')
+    mode = prev.get('mode', 'inflation')
+    if mode not in ('inflation', 'deflation'):
+        mode = 'inflation'
     out = {'currency': eco.get('currency', 'Tael Emas'), 'updated': date or eco.get('updated', ''), 'baseIncome': base,
-           'provisionalBaseIncome': eco.get('provisionalBaseIncome', 25000), 'inflation': {'on': on, 'rate': rate},
+           'provisionalBaseIncome': eco.get('provisionalBaseIncome', 25000), 'inflation': {'on': on, 'rate': rate, 'mode': mode},
            'inflationHistory': hist, 'model': model, 'assessments': assess}
     with open(ECO, 'w', encoding='utf-8') as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
         f.write('\n')
-    print(f'economy.json diperbarui: inflasi {"AKTIF" if on else "nonaktif"} {rate}%, '
+    print(f'economy.json diperbarui: {mode} {"AKTIF" if on else "nonaktif"} {rate}%, '
           f'pendapatan dasar {base}, {len(assess)} negara dinilai di luar NORMAL, {len(hist)} entri riwayat.')
     for w in warn:
         print('PERINGATAN', w)
@@ -193,9 +196,10 @@ def convert(path):
 
 def write_sql(out):
     q = lambda v: "'" + str(v).replace("'", "''") + "'"
+    mode = out['inflation'].get('mode', 'inflation')
     lines = ['-- Dibuat oleh tools/xlsx_to_economy.py --sql. Jalankan di Cloudflare D1 > Console (impor awal data ekonomi).',
-             'UPDATE rfas_settings SET base_income = %s, infl_on = %s, infl_rate = %s, updated_label = %s, updated_at = strftime(\'%%s\',\'now\') * 1000 WHERE id = 1;' % (
-                 out['baseIncome'], 1 if out['inflation']['on'] else 0, out['inflation']['rate'], q(out['updated']))]
+             'UPDATE rfas_settings SET base_income = %s, infl_on = %s, infl_rate = %s, infl_mode = %s, updated_label = %s, updated_at = strftime(\'%%s\',\'now\') * 1000 WHERE id = 1;' % (
+                 out['baseIncome'], 1 if out['inflation']['on'] else 0, out['inflation']['rate'], q(mode), q(out['updated']))]
     rows = []
     for cid, a in sorted(out['assessments'].items()):
         if not re.fullmatch(r'RQ-[A-Z0-9]{3}-\d{4}', cid):

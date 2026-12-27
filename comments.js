@@ -10,13 +10,15 @@
   var lang = function () { return document.documentElement.lang === 'en' ? 'en' : 'id'; };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var fmt = function (ms) { return new Date(ms).toLocaleString(lang() === 'en' ? 'en-GB' : 'id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
-  function states() { try { return (typeof D !== 'undefined' && D.states) || []; } catch (e) { return []; } }
+  function states() { try { return (typeof window !== 'undefined' && Array.isArray(window._rqStates) && window._rqStates) || (typeof D !== 'undefined' && D.states) || []; } catch (e) { return []; } }
   function panel(box, data, note) {
-    var X = TX[lang()], key = box.dataset.nk, st = states();
+    var X = TX[lang()], st = states(), dlId = 'cm-dl-' + String(box.dataset.nk || '').replace(/[^a-zA-Z0-9_-]/g, '');
     var last = ''; try { last = localStorage.getItem('rq_cm_country') || ''; } catch (e) { /* abaikan */ }
+    var total = typeof data.total === 'number' ? data.total : data.comments.length;
+    box.dataset.cc = String(total);
     var list = data.comments.length ? data.comments.map(function (c) { return '<li><b>' + esc(c.country) + '</b> <small>' + esc(fmt(c.at)) + ' WIB</small><span>' + esc(c.text) + '</span></li>'; }).join('') : '<li class="muted">' + esc(X.none) + '</li>';
-    box.innerHTML = '<button class="nmore" data-cm="1">' + esc(X.btn) + ' (' + data.comments.length + ')</button><div class="cm-p"><ul class="cm-l">' + list + '</ul>' +
-      '<form class="cm-f" autocomplete="off"><input class="cm-c" list="cm-dl" placeholder="' + esc(X.country) + '" value="' + esc(last) + '" required autocomplete="off" spellcheck="false"><datalist id="cm-dl">' +
+    box.innerHTML = '<button class="nmore" data-cm="1">' + esc(X.btn) + ' (' + total + ')</button><div class="cm-p"><ul class="cm-l">' + list + '</ul>' +
+      '<form class="cm-f" autocomplete="off"><input class="cm-c" list="' + esc(dlId) + '" placeholder="' + esc(X.country) + '" value="' + esc(last) + '" required autocomplete="off" spellcheck="false"><datalist id="' + esc(dlId) + '">' +
       st.map(function (s) { return '<option value="' + esc(s.name) + '"></option>'; }).join('') + '</datalist><input class="cm-t" maxlength="100" placeholder="' + esc(X.ph) + '" required><button class="btn" type="submit">' + esc(X.send) + '</button><small class="cm-n">0/100</small></form>' +
       '<p class="cm-m' + (note && note.err ? ' err' : '') + '" role="status">' + esc(note ? note.text : '') + '</p></div>';
     box.dataset.open = '1';
@@ -27,7 +29,7 @@
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('[data-cm]'); if (!b) return;
     var box = b.closest('.cm'); if (!box) return;
-    if (box.dataset.open) { box.dataset.open = ''; var n = box.querySelectorAll('.cm-l li:not(.muted)').length; box.innerHTML = '<button class="nmore" data-cm="1">' + esc(TX[lang()].btn) + ' (' + n + ')</button>'; return; }
+    if (box.dataset.open) { box.dataset.open = ''; var n = Number(box.dataset.cc); if (!Number.isFinite(n)) n = box.querySelectorAll('.cm-l li:not(.muted)').length; box.innerHTML = '<button class="nmore" data-cm="1">' + esc(TX[lang()].btn) + ' (' + n + ')</button>'; return; }
     load(box, null);
   });
   document.addEventListener('input', function (ev) {

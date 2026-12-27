@@ -1,5 +1,5 @@
 /* Pemuat data publik RFAS (ekonomi, berita, suara kepuasan dari dashboard). Dipakai situs publik dan dashboard admin.
-   Backend: Cloudflare Pages Function + D1 di /api/rpc/* (lihat functions/api/rpc/[fn].js). Tidak ada kunci rahasia di sisi browser.
+   Backend: Cloudflare Worker + D1 di /api/rpc/* (lihat src/worker.js). Tidak ada kunci rahasia di sisi browser.
    Bila server tidak terjangkau, situs otomatis memakai file statis (data.json / economy.json). */
 const Rfas = (() => {
   async function rpc(name, args, ms) {

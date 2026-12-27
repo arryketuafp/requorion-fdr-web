@@ -293,10 +293,9 @@ async function settleTreasury(ctx, db) {
     if (!active.has(r.country_id)) { await db.prepare('UPDATE rfas_treasury SET last_year = ? WHERE country_id = ? AND last_year < ?').bind(cur, r.country_id, cur).run(); continue; }
     const real = money(Econ.calc(E, E.assessments[r.country_id]).real);
     for (let y = r.last_year + 1; y <= cur && y - r.last_year <= 520; y++) {
-      const u = await db.prepare('UPDATE rfas_treasury SET balance = round(balance + ?, 2), last_year = ?, updated_at = ? WHERE country_id = ? AND last_year = ?').bind(real, y, Date.now(), r.country_id, y - 1).run();
-      if (!u.meta.changes) break;
-      const b = await db.prepare('SELECT balance FROM rfas_treasury WHERE country_id = ?').bind(r.country_id).first();
-      await db.prepare("INSERT OR IGNORE INTO rfas_treasury_log(at, country_id, kind, amount, balance_after, year, note, actor) VALUES(?,?,'income',?,?,?,?,'server')").bind(Date.now(), r.country_id, real, b.balance, y, 'Pendapatan riil tahun ' + y).run();
+      const u = await db.prepare('UPDATE rfas_treasury SET balance = round(balance + ?, 2), last_year = ?, updated_at = ? WHERE country_id = ? AND last_year = ? RETURNING balance').bind(real, y, Date.now(), r.country_id, y - 1).first();
+      if (!u) break;
+      await db.prepare("INSERT OR IGNORE INTO rfas_treasury_log(at, country_id, kind, amount, balance_after, year, note, actor) VALUES(?,?,'income',?,?,?,?,'server')").bind(Date.now(), r.country_id, real, u.balance, y, 'Pendapatan riil tahun ' + y).run();
       n++;
     }
   }
@@ -333,14 +332,13 @@ async function treasurySpend(ctx, db, k, a) {
   const cur = await db.prepare('SELECT balance FROM rfas_treasury WHERE country_id = ?').bind(id).first();
   if (!cur) throw new HttpErr(404, 'TREASURY_NOT_SET');
   const x = money(amt), now = Date.now();
-  const u = await db.prepare('UPDATE rfas_treasury SET balance = round(balance - ?, 2), updated_at = ? WHERE country_id = ? AND balance >= ?').bind(x, now, id, x).run();
-  if (!u.meta.changes) throw new HttpErr(409, 'INSUFFICIENT_FUNDS');
-  const b = await db.prepare('SELECT balance FROM rfas_treasury WHERE country_id = ?').bind(id).first();
+  const u = await db.prepare('UPDATE rfas_treasury SET balance = round(balance - ?, 2), updated_at = ? WHERE country_id = ? AND balance >= ? RETURNING balance').bind(x, now, id, x).first();
+  if (!u) throw new HttpErr(409, 'INSUFFICIENT_FUNDS');
   await db.batch([
-    db.prepare("INSERT INTO rfas_treasury_log(at, country_id, kind, amount, balance_after, year, note, actor) VALUES(?,?,'spend',?,?,?,?,?)").bind(now, id, x, b.balance, (await weekInfo(ctx)).year, note, pretty(k)),
+    db.prepare("INSERT INTO rfas_treasury_log(at, country_id, kind, amount, balance_after, year, note, actor) VALUES(?,?,'spend',?,?,?,?,?)").bind(now, id, x, u.balance, (await weekInfo(ctx)).year, note, pretty(k)),
     await audit(db, k, 'treasury_spend', id, { amount: x, note })
   ]);
-  return { balance: b.balance };
+  return { balance: u.balance };
 }
 
 async function treasuryLog(db, a) {
@@ -581,8 +579,9 @@ async function commentsList(ctx, db, a) {
   const key = String(a.p_news_key ?? '');
   if (!(await newsKeyOk(ctx, db, key))) throw new HttpErr(404, 'NEWS_NOT_FOUND');
   const names = new Map((await registry(ctx, db)).list.map(c => [c.id, c.name]));
+  const total = (await db.prepare('SELECT COUNT(*) n FROM rfas_comments WHERE news_key = ?').bind(key).first()).n;
   const rows = (await db.prepare('SELECT id, country_id, text, at FROM rfas_comments WHERE news_key = ? ORDER BY id DESC LIMIT 100').bind(key).all()).results.reverse();
-  return { comments: rows.map(r => ({ id: r.id, country_id: r.country_id, country: names.get(r.country_id) || r.country_id, text: r.text, at: r.at })) };
+  return { total, comments: rows.map(r => ({ id: r.id, country_id: r.country_id, country: names.get(r.country_id) || r.country_id, text: r.text, at: r.at })) };
 }
 async function commentAdd(ctx, db, a) {
   const key = String(a.p_news_key ?? ''), id = String(a.p_country ?? '').trim().toUpperCase();
