@@ -59,7 +59,7 @@
       el.style.opacity = '0';
       var stop;
       try {
-        stop = M.inView(el, function () { if (stop) stop(); pending.push(el); if (!raf) raf = requestAnimationFrame(flush); }, { amount: .1 });
+        stop = M.inView(el, function () { if (stop) stop(); pending.push(el); if (!raf) raf = requestAnimationFrame(flush); }, { amount: 'some' });
       } catch (err) { el.style.opacity = ''; return; }   // tanpa IntersectionObserver: tampilkan saja tanpa animasi
       if (M.hover && el.matches(HOVER)) {
         M.hover(el, function () {
