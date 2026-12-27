@@ -2,7 +2,7 @@ const L = localStorage.getItem('lang') === 'en' ? 'en' : 'id', $ = s => document
 const COL = { alnitak: '#C6A45C', alnilam: '#4A83C5', mintaka: '#B3283A' };
 const X = L === 'id' ? {
   title: 'EKONOMI FEDERASI', sub: 'Pendapatan nasional, inflasi global, kesehatan ekonomi, dan kepuasan negara anggota terhadap Federasi.',
-  states: 'Negara anggota', infl: 'Inflasi global', base: 'Pendapatan dasar', avg: 'Rata-rata kesehatan ekonomi',
+  states: 'Negara anggota', infl: 'Inflasi global', defl: 'Deflasi global', base: 'Pendapatan dasar', avg: 'Rata-rata kesehatan ekonomi',
   prosp: 'Negara Prosperity', crisis: 'Negara Recession / Depression', sat: 'Indeks kepuasan Federasi', satSub: (n, y) => `${n} suara · tahun ${y}`, satNone: 'Belum ada suara minggu ini',
   off: 'Nonaktif', stored: 'tarif tersimpan', prov: 'sementara — belum ditetapkan',
   warn: 'Pendapatan dasar nasional belum ditetapkan setelah polling federasi. Semua angka memakai nilai sementara.',
@@ -12,7 +12,7 @@ const X = L === 'id' ? {
   adm: 'ATUR EKONOMI · DASHBOARD ADMIN', admHint: 'Khusus administrator. Perlu ID Admin.'
 } : {
   title: 'FEDERATION ECONOMY', sub: 'National income, global inflation, economic health and member satisfaction with the Federation.',
-  states: 'Member states', infl: 'Global inflation', base: 'Base income', avg: 'Average economic health',
+  states: 'Member states', infl: 'Global inflation', defl: 'Global deflation', base: 'Base income', avg: 'Average economic health',
   prosp: 'States in Prosperity', crisis: 'States in Recession / Depression', sat: 'Federation satisfaction index', satSub: (n, y) => `${n} votes · year ${y}`, satNone: 'No votes yet this week',
   off: 'Off', stored: 'stored rate', prov: 'provisional — not yet set',
   warn: 'The national base income has not been set after the federation poll. All figures use a provisional value.',
@@ -34,9 +34,9 @@ Promise.all([Rfas.siteData('../assets/data/data.json'), Rfas.economy('../assets/
   const nProsp = all.filter(x => x.c.status.id === 'prosperity').length;
   const nCrisis = all.filter(x => x.c.status.id === 'recession' || x.c.status.id === 'depression').length;
   const sw = SV && SV.now && SV.now.pct !== null ? SV.now : null;
-  const inflTxt = I ? n(Econ.infl(E)) + '%' : X.off;
+  const dm = Econ.priceMode(E) === 'deflation', inflTxt = I ? n(Econ.infl(E)) + '%' : X.off;
   const inflSub = I ? '' : (E.inflation && E.inflation.rate ? `${X.stored}: ${n(E.inflation.rate)}%` : '');
-  const sum = [[X.states, all.length, ''], [X.infl, inflTxt, inflSub], [X.base, n(b.value), b.provisional ? X.prov : X.cur],
+  const sum = [[X.states, all.length, ''], [dm ? X.defl : X.infl, inflTxt, inflSub], [X.base, n(b.value), b.provisional ? X.prov : X.cur],
     [X.avg, avg + ' · ' + Econ.LB[L].st[Econ.band(E, avg).id], ''],
     [X.sat, sw ? sw.pct + '% · ' + Econ.satLabel(sw.pct, L) : '—', sw ? X.satSub(sw.total, sw.year) : X.satNone],
     [X.prosp, nProsp, ''], [X.crisis, nCrisis, '']];
@@ -50,7 +50,7 @@ Promise.all([Rfas.siteData('../assets/data/data.json'), Rfas.economy('../assets/
       <select id="so" aria-label="sort"><option value="name">${X.sName}</option><option value="idx">${X.sIdx}</option><option value="real">${X.sReal}</option></select></div>
     <div id="eco-list"><div class="eco-head"><span>${X.hName}</span><span>${X.hAdj}</span><span>${X.hNom}</span><span>${X.hReal}</span><span>${X.hHealth}</span></div><div id="rows"></div></div>
     <h3 style="margin-top:3rem">${X.hist}</h3>
-    ${hist.length ? `<ul class="eco-hist">${hist.map(h => `<li><time>${e(h.date)}</time>${h.on ? X.on + ' · ' + n(h.rate) + '%' : X.offs}${h.note ? ' — ' + e(h.note) : ''}</li>`).join('')}</ul>` : `<p class="muted">${X.noHist}</p>`}
+    ${hist.length ? `<ul class="eco-hist">${hist.map(h => `<li><time>${e(h.date)}</time>${h.on ? (h.mode === 'deflation' ? X.defl.toLowerCase() : X.on) + ' · ' + n(h.rate) + '%' : X.offs}${h.note ? ' — ' + e(h.note) : ''}</li>`).join('')}</ul>` : `<p class="muted">${X.noHist}</p>`}
     <p style="margin-top:2rem"><a class="btn" href="../index.html#states">${X.back}</a></p>`;
 
   function draw() {

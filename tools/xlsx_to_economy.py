@@ -7,7 +7,7 @@ Catatan: bila dashboard admin sudah dipakai, DATA UTAMA ada di database D1; econ
 Pendapatan rata-rata negara = 30.000 Tael Emas (kosong di Excel = 30.000).
 Kunci negara = ID negara (RQ-XXX-0000) dari data.json.
 Sheet 'Pengaturan': inflasi aktif (YA/TIDAK), tarif inflasi (%), pendapatan dasar (Tael Emas/tahun), tanggal & catatan perubahan.
-Sheet 'Penilaian' : satu baris per negara, enam indikator BAIK / NORMAL / BURUK (kosong = NORMAL).
+Sheet 'Penilaian' : satu baris per negara, enam indikator SANGAT BAIK / BAIK / NORMAL / BURUK / SANGAT BURUK (kosong = NORMAL).
 Riwayat inflasi dicatat otomatis di economy.json setiap kali ON/OFF atau tarif berubah. Jangan hapus economy.json.
 data.json tidak disentuh."""
 import sys, json, os, re, unicodedata, datetime, warnings
@@ -23,7 +23,8 @@ TEMPLATE = os.path.join(ROOT, 'Ekonomi_Requorion.xlsx')
 IND = ['industry', 'trade', 'infra', 'hr', 'stability', 'external']
 IND_HEAD = ['Industri & Produksi', 'Perdagangan & Investasi', 'Infrastruktur & Teknologi', 'SDM & Produktivitas', 'Stabilitas Nasional', 'Kondisi Eksternal']
 MON = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
-COND = {'baik': 'good', 'good': 'good', '+': 'good', 'buruk': 'bad', 'bad': 'bad', '-': 'bad', 'normal': 'normal', '': 'normal'}
+COND = {'sangat baik': 'vgood', 'very good': 'vgood', '++': 'vgood', 'baik': 'good', 'good': 'good', '+': 'good', 'buruk': 'bad', 'bad': 'bad', '-': 'bad',
+        'sangat buruk': 'vbad', 'very bad': 'vbad', '--': 'vbad', 'normal': 'normal', '': 'normal'}
 
 
 def slug_base(n):  # sama dengan Slug.base di assets/js/util.js
@@ -99,7 +100,7 @@ def make_template():
     order = {'alnitak': 0, 'alnilam': 1, 'mintaka': 2}
     for s in sorted(states, key=lambda s: (order.get(s['div'], 9), s['name'].lower())):
         wp.append([s['name'], s['div']] + ['NORMAL'] * 6 + [None])
-    dv2 = DataValidation(type='list', formula1='"BAIK,NORMAL,BURUK"', allow_blank=True)
+    dv2 = DataValidation(type='list', formula1='"SANGAT BAIK,BAIK,NORMAL,BURUK,SANGAT BURUK"', allow_blank=True)
     wp.add_data_validation(dv2)
     dv2.add(f'C2:H{wp.max_row}')
     wp.freeze_panes = 'C2'
@@ -176,13 +177,16 @@ def convert(path):
     model = eco.get('model')
     if not model:
         sys.exit('assets/data/economy.json tidak ditemukan atau tidak punya bagian "model". Pulihkan file itu dulu.')
+    mode = prev.get('mode', 'inflation')
+    if mode not in ('inflation', 'deflation'):
+        mode = 'inflation'
     out = {'currency': eco.get('currency', 'Tael Emas'), 'updated': date or eco.get('updated', ''), 'baseIncome': base,
-           'provisionalBaseIncome': eco.get('provisionalBaseIncome', 25000), 'inflation': {'on': on, 'rate': rate},
+           'provisionalBaseIncome': eco.get('provisionalBaseIncome', 25000), 'inflation': {'on': on, 'rate': rate, 'mode': mode},
            'inflationHistory': hist, 'model': model, 'assessments': assess}
     with open(ECO, 'w', encoding='utf-8') as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
         f.write('\n')
-    print(f'economy.json diperbarui: inflasi {"AKTIF" if on else "nonaktif"} {rate}%, '
+    print(f'economy.json diperbarui: {mode} {"AKTIF" if on else "nonaktif"} {rate}%, '
           f'pendapatan dasar {base}, {len(assess)} negara dinilai di luar NORMAL, {len(hist)} entri riwayat.')
     for w in warn:
         print('PERINGATAN', w)
@@ -192,9 +196,10 @@ def convert(path):
 
 def write_sql(out):
     q = lambda v: "'" + str(v).replace("'", "''") + "'"
+    mode = out['inflation'].get('mode', 'inflation')
     lines = ['-- Dibuat oleh tools/xlsx_to_economy.py --sql. Jalankan di Cloudflare D1 > Console (impor awal data ekonomi).',
-             'UPDATE rfas_settings SET base_income = %s, infl_on = %s, infl_rate = %s, updated_label = %s, updated_at = strftime(\'%%s\',\'now\') * 1000 WHERE id = 1;' % (
-                 out['baseIncome'], 1 if out['inflation']['on'] else 0, out['inflation']['rate'], q(out['updated']))]
+             'UPDATE rfas_settings SET base_income = %s, infl_on = %s, infl_rate = %s, infl_mode = %s, updated_label = %s, updated_at = strftime(\'%%s\',\'now\') * 1000 WHERE id = 1;' % (
+                 out['baseIncome'], 1 if out['inflation']['on'] else 0, out['inflation']['rate'], q(mode), q(out['updated']))]
     rows = []
     for cid, a in sorted(out['assessments'].items()):
         if not re.fullmatch(r'RQ-[A-Z0-9]{3}-\d{4}', cid):

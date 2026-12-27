@@ -214,8 +214,8 @@
    "cat": "ekonomi",
    "pron": "",
    "type": "istilah",
-   "id": "Satu tarif inflasi yang berlaku sama untuk semua negara anggota. Diatur administrator Federasi; saat OFF perhitungan memakai 0%.",
-   "en": "A single inflation rate applied equally to every member state. Set by the Federation administrators; when OFF, calculations use 0%.",
+   "id": "Satu tarif harga yang berlaku sama untuk semua negara anggota, diatur administrator. Inflasi: harga naik, pendapatan riil turun. Deflasi: harga turun, pendapatan riil naik. OFF: perhitungan memakai 0%.",
+   "en": "A single price rate applied equally to every member state, set by the administrators. Inflation: prices rise, real income falls. Deflation: prices fall, real income rises. OFF: calculations use 0%.",
    "ex_id": "",
    "ex_en": "",
    "note": ""
@@ -225,8 +225,8 @@
    "cat": "ekonomi",
    "pron": "",
    "type": "istilah",
-   "id": "Enam indikator (Industri & Produksi, Perdagangan & Investasi, Infrastruktur & Teknologi, SDM & Produktivitas, Stabilitas Nasional, Kondisi Eksternal) yang masing-masing Baik, Normal, atau Buruk; menggeser pendapatan dasar negara naik atau turun.",
-   "en": "Six indicators (Industry & Production, Trade & Investment, Infrastructure & Technology, Human Resources & Productivity, National Stability, External Conditions), each Good, Normal or Bad, that move a state's base income up or down.",
+   "id": "Enam indikator (Industri & Produksi, Perdagangan & Investasi, Infrastruktur & Teknologi, SDM & Produktivitas, Stabilitas Nasional, Kondisi Eksternal) yang masing-masing bernilai Sangat baik, Baik, Normal, Buruk, atau Sangat buruk; menggeser pendapatan dasar negara naik atau turun. Total penyesuaian dibatasi −90% sampai +90%.",
+   "en": "Six indicators (Industry & Production, Trade & Investment, Infrastructure & Technology, Human Resources & Productivity, National Stability, External Conditions), each rated Very good, Good, Normal, Bad or Very bad, that move a state's base income up or down. The total adjustment is capped at −90% to +90%.",
    "ex_id": "",
    "ex_en": "",
    "note": "Diatur oleh administrator."
@@ -282,6 +282,28 @@
    "type": "nama",
    "id": "Federasi Kekaisaran Requorion (Requorion Federation), terdiri atas tiga divisi: Alnitak, Alnilam, dan Mintaka.",
    "en": "The Requorion Imperial Federation, made up of three divisions: Alnitak, Alnilam and Mintaka.",
+   "ex_id": "",
+   "ex_en": "",
+   "note": ""
+  },
+  {
+   "term": "Kas Negara",
+   "cat": "ekonomi",
+   "pron": "",
+   "type": "istilah",
+   "id": "Dana milik negara anggota. Kas awal diisi admin; tiap pergantian tahun Requorion server menambah kas sebesar pendapatan riil negara; pengurangan (mis. ekspansi) dicatat admin dan tidak boleh membuat kas minus.",
+   "en": "The funds of a member state. The opening balance is set by the admins; each Requorion year the server adds the state's real income; deductions (e.g. expansion) are recorded by admins and may never make the balance negative.",
+   "ex_id": "",
+   "ex_en": "",
+   "note": ""
+  },
+  {
+   "term": "Komentar Berita",
+   "cat": "umum",
+   "pron": "",
+   "type": "istilah",
+   "id": "Pesan singkat (maks. 100 karakter) dari negara anggota di bawah sebuah berita. Satu negara maksimal 10 komentar per hari (hari nyata, WIB).",
+   "en": "A short message (max. 100 characters) from a member state under a news item. One state may post at most 10 comments per real-world day (WIB).",
    "ex_id": "",
    "ex_en": "",
    "note": ""

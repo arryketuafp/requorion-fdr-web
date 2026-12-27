@@ -5,7 +5,8 @@
  "provisionalBaseIncome": 30000,
  "inflation": {
   "on": false,
-  "rate": 0
+  "rate": 0,
+  "mode": "inflation"
  },
  "inflationHistory": [],
  "model": {
@@ -13,32 +14,44 @@
    {
     "id": "industry",
     "good": 15,
-    "bad": -10
+    "bad": -10,
+    "vgood": 22,
+    "vbad": -18
    },
    {
     "id": "trade",
     "good": 12,
-    "bad": -10
+    "bad": -10,
+    "vgood": 18,
+    "vbad": -18
    },
    {
     "id": "infra",
     "good": 10,
-    "bad": -8
+    "bad": -8,
+    "vgood": 15,
+    "vbad": -14
    },
    {
     "id": "hr",
     "good": 8,
-    "bad": -7
+    "bad": -7,
+    "vgood": 12,
+    "vbad": -12
    },
    {
     "id": "stability",
     "good": 5,
-    "bad": -10
+    "bad": -10,
+    "vgood": 8,
+    "vbad": -18
    },
    {
     "id": "external",
     "good": 10,
-    "bad": -15
+    "bad": -15,
+    "vgood": 15,
+    "vbad": -25
    }
   ],
   "health": {

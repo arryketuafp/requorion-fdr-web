@@ -1,5 +1,5 @@
 /* Pemuat data publik RFAS (ekonomi, berita, suara kepuasan dari dashboard). Dipakai situs publik dan dashboard admin.
-   Backend: Cloudflare Pages Function + D1 di /api/rpc/* (lihat functions/api/rpc/[fn].js). Tidak ada kunci rahasia di sisi browser.
+   Backend: Cloudflare Worker + D1 di /api/rpc/* (lihat src/worker.js). Tidak ada kunci rahasia di sisi browser.
    Bila server tidak terjangkau, situs otomatis memakai file statis (data.json / economy.json). */
 const Rfas = (() => {
   async function rpc(name, args, ms) {
@@ -26,11 +26,19 @@ const Rfas = (() => {
     D.states = out;
     return D;
   }
+  /* Kunci berita: berita lama = hash(tanggal|judul); berita dashboard = id-nya. Sama dengan yang dipakai server. */
+  const fnv = t => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(16).padStart(8, '0'); };
+  const newsKey = n => n.dbid || fnv(String(n.date) + '|' + String(n.id && n.id[0]));
   async function siteData(path) {
     const D = await json(path);
     const S = await rpc('rfas_public_site', {}, 4000).catch(() => null);
     if (!S) return D;
-    if (Array.isArray(S.news) && S.news.length) D.news = S.news.slice().reverse().concat(D.news || []); /* berita dashboard = terbaru, tampil paling atas */
+    const ov = new Map((S.overrides || []).map(o => [o.key, o]));
+    D.news = (D.news || []).filter(n => !(ov.get(newsKey(n)) || {}).hidden).map(n => ((ov.get(newsKey(n)) || {}).unhot ? Object.assign({}, n, { hot: false }) : n));
+    if (Array.isArray(S.news) && S.news.length) D.news = S.news.slice().reverse().concat(D.news); /* berita dashboard = terbaru, tampil paling atas */
+    const cc = S.commentCounts || {};
+    D.news.forEach(n => { n.key = newsKey(n); n.cc = cc[n.key] || 0; });
+    if (Array.isArray(S.archive) && S.archive.length) D.archive = (D.archive || []).concat(S.archive);
     if (S.media) { D.gallery = (D.gallery || []).concat(S.media.footage.map(f => ({ src: f.src, alt: f.alt }))); D.media = S.media.wof; }
     return mergeCountries(D, S.countries && typeof S.countries === 'object' ? S.countries : null);
   }
@@ -38,5 +46,5 @@ const Rfas = (() => {
     try { const E = await rpc('rfas_public_economy', {}, 3500); if (E && E.model && E.inflation) return E; } catch (e) { /* jatuh ke file statis */ }
     return json(path);
   }
-  return { rpc, siteData, economy, mergeCountries };
+  return { rpc, siteData, economy, mergeCountries, newsKey };
 })();

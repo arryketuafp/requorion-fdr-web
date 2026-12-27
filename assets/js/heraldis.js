@@ -11,8 +11,10 @@ const NS=s=>s.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),SW=
 const toks=s=>NS(s).split(/[^a-z0-9]+/).filter(w=>w.length>=3&&!SW.has(w));
 const stem=w=>w.replace(/^(peny|meny)/,'s').replace(/^(peng|meng)/,'').replace(/^(pem|mem|pen|men)/,'').replace(/^(di|ke|se|me|pe|ber|ter|per)(?=.{4})/,'').replace(/nya$/,'').replace(/(kan|an|i)$/,'').slice(0,6);
 const p2=(a,b)=>L==='id'?a:b;let CC=null,CK='';
-function corpus(){const k=L+(D?D.news.length:0)+(HXD?HXD.length:0);if(CC&&CK===k)return CC;const out=[],tl=f=>{const a=D.archive.find(x=>x.file===f);return a?a[L][0]:f};
+function corpus(){const k=L+(D?D.news.length:0)+(D&&D.archive?D.archive.length:0)+(HXD?HXD.length:0);if(CC&&CK===k)return CC;const out=[],tl=f=>{const a=D.archive.find(x=>x.file===f);return a?a[L][0]:f};
 (HXD||[]).forEach(d=>d.chunks.forEach(c=>out.push({t:c,src:tl(d.file),link:{href:d.file,text:S[L].pdf}})));
+(D.archive||[]).filter(a=>a.dbid&&a.text).forEach(a=>{const b=a.text[L==='id'?0:1]||a.text[0]||'';let cur='';const push=()=>{if(cur.trim())out.push({t:cur.trim(),src:a[L][0],link:{href:'#archive',text:p2('Buka Arsip Kekaisaran','Open Imperial Archive')}});cur=''};
+ b.split(/\n\s*\n/).forEach(pp=>{pp=pp.replace(/\s+/g,' ').trim();if(cur&&cur.length+pp.length>340)push();cur+=(cur?' ':'')+pp});push()});
 D.news.forEach(n=>{const b=n[L][1]||'';let cur='';const lk=n.country?{href:'pages/negara.html?n='+Slug.of(D.states.find(s=>s.name===n.country)||{name:n.country,div:''},D.states),text:p2('Buka halaman negara','Open country page')}:null;const push=()=>{if(cur.trim())out.push({t:cur.trim(),src:n[L][0],link:lk});cur=''};
  b.split(/\n\s*\n/).forEach(pp=>{pp=pp.replace(/\s+/g,' ').trim();if(cur&&cur.length+pp.length>340)push();cur+=(cur?' ':'')+pp});push()});
 out.forEach(c=>c.set=new Set(toks(c.t).map(stem)));CC=out;CK=k;return out}

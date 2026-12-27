@@ -2,6 +2,7 @@
    1) Ekonomi: inflasi global + pendapatan nasional tiap negara berdasarkan faktor pendapatan (diatur admin)
    2) Berita: input, hapus, dan tentukan Hotline.
    3) Country: tambah, renew (ubah data), hapus, dan pulihkan negara anggota.
+   5) Kas negara, arsip kekaisaran, berita lama, dan moderasi komentar ada di bagian Ekonomi dan Berita.
    4) Foto: unggah foto (dikompres di browser) ke kategori Footage atau Wall of Fame, ubah keterangan, hapus.
    Masuk hanya dengan ID Admin. Semua perubahan lewat /api/rpc/* (Cloudflare Function + D1) dan langsung tampil di situs. */
 (() => {
@@ -9,7 +10,8 @@
   const e = Econ.e, $ = s => document.querySelector(s);
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   const IND = ['industry', 'trade', 'infra', 'hr', 'stability', 'external'];
-  const COND = { good: 'Baik', normal: 'Normal', bad: 'Buruk' };
+  const COND = { vgood: 'Sangat baik', good: 'Baik', normal: 'Normal', bad: 'Buruk', vbad: 'Sangat buruk' };
+  const ACAT = { decree: 'Dekret', edict: 'Titah', imperial: 'Peraturan Kekaisaran', ministerial: 'Peraturan Menteri' };
   const INDN = Econ.LB.id.ind;
   const todayWIB = () => { const d = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Jakarta' })); return d.getDate() + ' ' + MON[d.getMonth()] + ' ' + d.getFullYear(); };
   const num = v => Econ.num(v, 'id');
@@ -17,7 +19,7 @@
 
   const S = {
     token: sessionStorage.getItem('rfas_t') || '', me: null, eco: null, news: [], states: [], ncats: {},
-    view: ['news', 'country', 'photo'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'eco', reg: null, media: [], queue: [], medit: '', fM: '', cedit: '', fC: { q: '', d: '', s: 'active' }, inflOn: false, loading: false, busy: false, loginErr: '', fA: { q: '', d: '' }, fN: { q: '', c: '' }
+    view: ['news', 'country', 'photo'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'eco', reg: null, treasury: [], archive: [], overrides: [], comments: [], staticNews: [], inflMode: 'off', media: [], queue: [], medit: '', fM: '', cedit: '', fC: { q: '', d: '', s: 'active' }, inflOn: false, loading: false, busy: false, loginErr: '', fA: { q: '', d: '' }, fN: { q: '', c: '' }
   };
 
   /* ---------- API ---------- */
@@ -34,17 +36,21 @@
     INVALID_ID: 'Format ID harus RQ-XXX-0000.', INVALID_ID_DIVISION: 'Angka pertama pada ID harus 1 (Alnitak), 2 (Alnilam), atau 3 (Mintaka).', INVALID_NAME: 'Nama negara wajib diisi (maks. 120 huruf).',
     INVALID_KIND: 'Pilih kategori foto.', INVALID_WTYPE: 'Pilih jenis poster (Federasi atau Negara Anggota).', INVALID_IMAGE: 'Berkas bukan gambar JPG, PNG, atau WebP yang valid.', FILE_TOO_LARGE: 'Foto masih terlalu besar setelah dikompres.', MEDIA_LIMIT: 'Batas jumlah foto tercapai.', MEDIA_NOT_FOUND: 'Foto tidak ditemukan.', INVALID_YEAR: 'Tahun tidak valid.',
     INVALID_LEADER: 'Nama pemimpin wajib diisi.', INVALID_RACE: 'Ras wajib diisi.', INVALID_POPULATION: 'Populasi harus bilangan bulat positif.', POPULATION_TOO_LOW: 'Populasi terlalu kecil (lebih kecil dari pertumbuhan tahun berjalan).',
+    INVALID_CODE: 'Kode negara harus 3 huruf atau angka.', INVALID_DIVISION: 'Pilih divisi.', CODE_EXISTS: 'Kode 3 huruf itu sudah dipakai negara lain (termasuk yang sudah dihapus).', DIVISION_FULL: 'Nomor urut divisi itu sudah penuh (999).', ID_CONFLICT: 'ID bentrok, coba lagi.',
+    INVALID_AMOUNT: 'Jumlah tidak valid.', NOTE_REQUIRED: 'Alasan wajib diisi.', ALREADY_INIT: 'Kas awal negara ini sudah diatur. Gunakan Kurangi kas.', TREASURY_NOT_SET: 'Kas negara ini belum diatur.', INSUFFICIENT_FUNDS: 'Kas tidak cukup; kas tidak boleh minus.', INVALID_MODE: 'Mode harga tidak valid.',
+    TITLE_REQUIRED: 'Judul wajib diisi.', BODY_REQUIRED: 'Isi dokumen wajib diisi.', NEWS_NOT_FOUND: 'Berita tidak ditemukan.', ARCHIVE_NOT_FOUND: 'Dokumen arsip tidak ditemukan.', COMMENT_NOT_FOUND: 'Komentar tidak ditemukan.',
     COUNTRY_NOT_FOUND: 'Negara tidak ditemukan.', COUNTRY_REMOVED: 'Negara ini sudah dihapus. Pulihkan dulu.', ALREADY_REMOVED: 'Negara sudah dihapus.', ALREADY_ACTIVE: 'Negara sudah aktif.' };
   const fail = err => toast('Gagal: ' + (ERR[err.message] || err.message || 'tidak dapat terhubung ke server'), 'err');
   async function loadStatic() {
-    const I = await fetch('../assets/data/i18n.json').then(r => r.json());
+    const [I, D] = await Promise.all([fetch('../assets/data/i18n.json').then(r => r.json()), fetch('../assets/data/data.json').then(r => r.json())]);
     S.ncats = I.id.ncats;
+    S.staticNews = (D.news || []).map(n => ({ key: Rfas.newsKey(n), title: (n.id && n.id[0]) || '', date: n.date || '', hot: !!n.hot, cat: (n.cats && n.cats[0]) || '', country: n.country || '' }));
   }
   async function loadAll() {
     const d = await api('rfas_admin_load', {});
-    S.me = d.me; S.eco = d.economy; S.news = d.news; S.reg = d.registry; S.media = d.media || [];
+    S.me = d.me; S.eco = d.economy; S.news = d.news; S.reg = d.registry; S.media = d.media || []; S.treasury = d.treasury || []; S.archive = d.archive || []; S.overrides = d.overrides || []; S.comments = d.comments || [];
     S.states = S.reg.countries.filter(c => c.status === 'active').map(c => ({ id: c.id, name: c.name, div: c.div }));
-    S.inflOn = !!S.eco.inflation.on;
+    S.inflMode = !S.eco.inflation.on ? 'off' : S.eco.inflation.mode === 'deflation' ? 'deflation' : 'inflation';
   }
   async function signOut(msg) {
     const t = S.token; S.token = ''; S.me = null; sessionStorage.removeItem('rfas_t'); S.loginErr = msg || '';
@@ -79,25 +85,64 @@
   }
   function drawView() {
     const v = $('#view'); if (!v) return;
-    if (S.view === 'eco') { v.innerHTML = ecoView(); drawAssess(); } else if (S.view === 'news') { v.innerHTML = newsView(); drawNewsList(); } else if (S.view === 'country') { v.innerHTML = countryView(); drawCountryList(); fillCountryForm(); } else { v.innerHTML = photoView(); drawQueue(); drawLibrary(); syncKind(); }
+    if (S.view === 'eco') { v.innerHTML = ecoView(); drawAssess(); drawTreasury(); warnInfl(); } else if (S.view === 'news') { v.innerHTML = newsView(); drawNewsList(); } else if (S.view === 'country') { v.innerHTML = countryView(); drawCountryList(); fillCountryForm(); } else { v.innerHTML = photoView(); drawQueue(); drawLibrary(); syncKind(); }
     if (window.fxScan) fxScan();
   }
 
   /* ---------- 1. ekonomi ---------- */
+  function treasuryPanel() {
+    const act = S.states.slice().sort((a, b) => a.name.localeCompare(b.name));
+    return `<section class="adm-panel"><h3>Kas negara</h3>
+      <p class="hint">Kas awal diisi admin. Setiap pergantian tahun Requorion (Kamis 00.00 WIB) server menambah kas otomatis sebesar pendapatan <b>riil</b> negara. Pengurangan (mis. ekspansi) diisi admin dengan alasan; kas tidak boleh minus.</p>
+      <form id="tf" class="adm-form" style="margin:.8rem 0"><div class="adm-grid">
+        <label>Negara<select id="t-country">${act.map(s => `<option value="${e(s.id)}">${e(s.name)}</option>`).join('')}</select></label>
+        <label>Tindakan<select id="t-kind"><option value="init">Atur kas awal</option><option value="spend">Kurangi kas</option></select></label>
+        <label>Jumlah (Tael Emas)<input id="t-amt" inputmode="decimal" required></label>
+        <label>Alasan (wajib untuk pengurangan)<input id="t-note" maxlength="200"></label></div>
+        <div class="adm-row"><button class="adm-btn" type="submit">Jalankan</button></div></form>
+      <div class="adm-scroll"><table class="adm-table"><thead><tr><th>Negara</th><th>Kas</th><th>Pendapatan riil / tahun</th><th>Ditambah s.d. tahun</th><th></th></tr></thead><tbody id="ttbl"></tbody></table></div><div id="tlog"></div></section>`;
+  }
+  function drawTreasury() {
+    const tb = $('#ttbl'); if (!tb) return;
+    const nm = id => (S.reg.countries.find(c => c.id === id) || {}).name || id;
+    tb.innerHTML = S.treasury.slice().sort((a, b) => nm(a.country_id).localeCompare(nm(b.country_id))).map(r => `<tr data-tid="${e(r.country_id)}"><td><b>${e(nm(r.country_id))}</b><br><small class="muted mono">${e(r.country_id)}</small></td>
+      <td>${num(r.balance)}</td><td>${num(Econ.calc(S.eco, (S.eco.assessments || {})[r.country_id]).real)}</td><td>${r.last_year}</td><td><button class="adm-btn ghost sm" data-act="t-log">Riwayat</button></td></tr>`).join('')
+      || '<tr><td colspan="5" class="muted">Belum ada negara dengan kas. Atur kas awal di atas.</td></tr>';
+  }
+  const parseAmount = v => {
+    const raw = String(v ?? '').trim();
+    if (!raw || raw.startsWith('-') || /[−]/.test(raw)) return NaN;
+    let t = raw.replace(/[^0-9.,]/g, '');
+    if (!t) return NaN;
+    const hasC = t.includes(','), hasD = t.includes('.');
+    if (hasC && hasD) {
+      if (t.lastIndexOf(',') > t.lastIndexOf('.')) t = t.replace(/\./g, '').replace(',', '.');
+      else t = t.replace(/,/g, '');
+    } else if (hasC) {
+      if (/^\d{1,3}(,\d{3})+$/.test(t)) t = t.replace(/,/g, '');
+      else t = t.replace(',', '.');
+    } else if (hasD) {
+      if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+    }
+    const n = Number(t);
+    return Number.isFinite(n) ? n : NaN;
+  };
   const prev = c => `${Econ.pct(c.adj)} · nominal ${num(c.nominal)} · riil ${num(c.real)} · indeks ${c.index}`;
   function ecoView() {
     const E = S.eco, hist = (E.inflationHistory || []).slice().reverse().slice(0, 12);
     return `<section class="adm-panel"><h3>Inflasi global</h3><div class="adm-form">
-      <p class="hint">Berlaku sama untuk semua negara anggota. Saat OFF, perhitungan memakai 0% dan tarif tetap tersimpan.</p>
-      <div class="adm-row"><div class="seg" role="group" aria-label="Status inflasi"><button data-act="infl-on" data-v="1" class="${S.inflOn ? 'on' : ''}">ON</button><button data-act="infl-on" data-v="0" class="${S.inflOn ? '' : 'on'}">OFF</button></div></div>
-      <div class="adm-grid"><label>Tarif inflasi (%)<input id="i-rate" type="number" min="0" max="10000" step="0.01" value="${e(E.inflation.rate)}"></label>
+      <p class="hint">Berlaku sama untuk semua negara anggota. OFF = perhitungan memakai 0% dan tarif tetap tersimpan. Inflasi: harga naik, pendapatan riil turun. Deflasi: harga turun, pendapatan riil naik.</p>
+      <div class="adm-row"><div class="seg" role="group" aria-label="Mode harga">${[['off', 'OFF'], ['inflation', 'INFLASI'], ['deflation', 'DEFLASI']].map(([v, l]) => `<button data-act="infl-on" data-v="${v}" class="${S.inflMode === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+      <p class="hint" id="i-warn" style="color:#E6C229" hidden>Ambang 75% tercapai: pasar cenderung terkoreksi oleh deflasi. Pertimbangkan beralih ke mode DEFLASI untuk menyeimbangkan harga pasar.</p>
+      <div class="adm-grid"><label>Tarif (%) — inflasi maks. 10000, deflasi maks. 95<input id="i-rate" type="number" min="0" max="10000" step="0.01" value="${e(E.inflation.rate)}"></label>
       <label>Tanggal perubahan<input id="i-date" type="text" maxlength="40" value="${e(todayWIB())}"></label>
       <label>Catatan<input id="i-note" type="text" maxlength="300" placeholder="Alasan perubahan"></label></div>
-      <div class="adm-row"><button class="adm-btn" data-act="save-infl">Simpan inflasi</button><span class="hint">Pendapatan riil semua negara dihitung ulang otomatis dan langsung tampil di situs.</span></div>
-      ${hist.length ? `<h4>Riwayat inflasi</h4><ul class="log">${hist.map(x => `<li><time>${e(x.date)}</time><span>${x.on ? 'ON · ' + num(x.rate) + '%' : 'OFF (tarif ' + num(x.rate) + '%)'}${x.note ? ' — ' + e(x.note) : ''}</span></li>`).join('')}</ul>` : ''}
+      <div class="adm-row"><button class="adm-btn" data-act="save-infl">Simpan</button><span class="hint">Pendapatan riil semua negara dihitung ulang otomatis dan langsung tampil di situs.</span></div>
+      ${hist.length ? `<h4>Riwayat inflasi</h4><ul class="log">${hist.map(x => `<li><time>${e(x.date)}</time><span>${x.on ? (x.mode === 'deflation' ? 'DEFLASI · ' : 'INFLASI · ') + num(x.rate) + '%' : 'OFF (tarif ' + num(x.rate) + '%)'}${x.note ? ' — ' + e(x.note) : ''}</span></li>`).join('')}</ul>` : ''}
       </div></section>
+      ${treasuryPanel()}
       <section class="adm-panel"><h3>Pendapatan nasional per negara</h3>
-      <p class="hint" style="margin-bottom:.8rem">Pendapatan rata-rata negara <b>${num(E.baseIncome)} Tael Emas</b> per tahun. Faktor pendapatan menggeser angka itu: Baik menambah, Buruk mengurangi. Inflasi lalu dibagi untuk pendapatan riil.</p>
+      <p class="hint" style="margin-bottom:.8rem">Pendapatan rata-rata negara <b>${num(E.baseIncome)} Tael Emas</b> per tahun. Lima tingkat faktor (Sangat baik sampai Sangat buruk) menggeser angka itu, total dibatasi −90% sampai +90%. Pendapatan riil = nominal dibagi tingkat harga (inflasi) atau dibagi faktor deflasi.</p>
       <div class="adm-row" style="margin-bottom:.8rem"><input data-flt="fA.q" placeholder="Cari nama atau ID…" value="${e(S.fA.q)}" style="max-width:260px">
       <select data-flt="fA.d" style="max-width:180px"><option value="">Semua divisi</option>${['alnitak', 'alnilam', 'mintaka'].map(d => `<option value="${d}"${S.fA.d === d ? ' selected' : ''}>${d.toUpperCase()}</option>`).join('')}</select></div>
       <div class="adm-scroll"><table class="adm-table"><thead><tr><th>Negara</th>${IND.map(k => `<th>${e(INDN[k])}</th>`).join('')}<th>Catatan</th><th>Hasil</th><th></th></tr></thead><tbody id="tbl"></tbody></table></div></section>`;
@@ -107,12 +152,13 @@
     const f = S.fA, rows = S.states.filter(s => (!f.q || s.name.toLowerCase().includes(f.q) || s.id.toLowerCase().includes(f.q)) && (!f.d || s.div === f.d)).map(s => {
       const a = (S.eco.assessments || {})[s.id] || {}, c = Econ.calc(S.eco, a);
       return `<tr data-id="${e(s.id)}"><td><b>${e(s.name)}</b><br><small class="muted mono">${e(s.id)} · ${e(s.div)}</small></td>
-        ${IND.map(k => `<td><select data-k="${k}">${['good', 'normal', 'bad'].map(v => `<option value="${v}"${(a[k] || 'normal') === v ? ' selected' : ''}>${COND[v]}</option>`).join('')}</select></td>`).join('')}
+        ${IND.map(k => `<td><select data-k="${k}">${Econ.LEVELS.map(v => `<option value="${v}"${(a[k] || 'normal') === v ? ' selected' : ''}>${COND[v]}</option>`).join('')}</select></td>`).join('')}
         <td><input data-k="note" maxlength="500" value="${e(a.note || '')}" placeholder="Catatan" style="min-width:150px"></td>
         <td class="prev" data-prev>${e(prev(c))}</td><td><button class="adm-btn sm" data-act="as-save">Simpan</button></td></tr>`;
     }).join('');
     tb.innerHTML = rows || '<tr><td colspan="10" class="muted">Tidak ada negara yang cocok.</td></tr>';
   }
+  function warnInfl() { const w = $('#i-warn'); if (!w) return; w.hidden = !(S.inflMode === 'inflation' && Number($('#i-rate').value) >= 75); }
   const rowAssess = tr => { const o = {}; tr.querySelectorAll('select[data-k]').forEach(s => { o[s.dataset.k] = s.value; }); return o; };
 
   /* ---------- 2. berita ---------- */
@@ -121,11 +167,13 @@
     const sn = S.states.slice().sort((a, b) => a.name.localeCompare(b.name));
     const L = (suf, ph) => `<label>Judul<input data-f="title_${suf}" maxlength="300"></label><label>Subjudul (opsional)<input data-f="sub_${suf}" maxlength="400"></label><label>Isi berita<textarea data-f="body_${suf}" maxlength="40000" placeholder="${e(ph)}"></textarea></label>`;
     return `<section class="adm-panel"><h3>Input berita</h3><form id="nf" class="adm-form">
-      <div class="adm-grid"><label>Kategori<select data-f="cat">${Object.keys(S.ncats).map(k => `<option value="${k}"${k === 'economy' ? ' selected' : ''}>${e(catLabel(k))}</option>`).join('')}</select></label>
+      <div class="adm-grid"><label>Kategori<select data-f="cat" id="n-cat"><optgroup label="Berita">${Object.keys(S.ncats).map(k => `<option value="${k}"${k === 'economy' ? ' selected' : ''}>${e(catLabel(k))}</option>`).join('')}</optgroup><optgroup label="Arsip Kekaisaran (tidak tampil di berita)">${Object.entries(ACAT).map(([k, l]) => `<option value="${k}">${e(l)}</option>`).join('')}</optgroup></select></label>
+      <label id="n-num" hidden>Nomor dokumen (opsional)<input data-f="num" maxlength="40"></label>
       <label>Negara terkait<select data-f="country"><option value="">(Federasi / umum)</option>${sn.map(s => `<option value="${e(s.name)}">${e(s.name)}</option>`).join('')}</select></label>
       <label>Tanggal tampil<input data-f="date_label" maxlength="40" value="${e(todayWIB())}"></label>
       <label>Penulis<input data-f="author" maxlength="120" value="${e(S.me.name || '')}"></label></div>
       <label class="adm-row" style="text-transform:none;letter-spacing:0;font-family:inherit;font-size:.92rem;color:var(--silver)"><input type="checkbox" data-f="featured" style="width:auto"> Hotline — tampil di pita berita kilat di beranda</label>
+      <p class="hint" id="n-arch-hint" hidden>Kategori ini masuk ke <b>Arsip Kekaisaran</b> (bagian setelah Mini Games) dan tidak tampil di halaman berita.</p>
       <div class="adm-tabs"><button type="button" data-act="ed-lang" data-v="id" class="on">Bahasa Indonesia</button><button type="button" data-act="ed-lang" data-v="en">English (opsional)</button></div>
       <div id="ed-id" class="adm-form">${L('id', 'Tulis isi berita. *teks tebal*  `kode`  — baris baru dipertahankan.')}</div>
       <div id="ed-en" class="adm-form" hidden>${L('en', 'Optional. If empty, English readers see the Indonesian text.')}</div>
@@ -133,9 +181,32 @@
       <section class="adm-panel"><h3>Berita dari dashboard</h3>
       <div class="adm-row" style="margin-bottom:.8rem"><input data-flt="fN.q" placeholder="Cari judul / negara…" value="${e(S.fN.q)}" style="max-width:260px">
       <select data-flt="fN.c" style="max-width:220px"><option value="">Semua kategori</option>${Object.keys(S.ncats).map(k => `<option value="${k}"${S.fN.c === k ? ' selected' : ''}>${e(catLabel(k))}</option>`).join('')}</select></div>
-      <div id="nlist"></div></section>`;
+      <div id="nlist"></div></section>
+      <section class="adm-panel"><h3>Arsip Kekaisaran dari dashboard</h3><div id="alist"></div></section>
+      <section class="adm-panel"><h3>Berita lama (sebelum dashboard ada)</h3><p class="hint" style="margin-bottom:.8rem">Berita dan Hotline lama dari data situs. “Hapus” menyembunyikan berita dari situs (bisa dipulihkan); “Lepas Hotline” hanya mencabut statusnya dari pita berita kilat.</p><div id="slist"></div></section>
+      <section class="adm-panel"><h3>Komentar terbaru</h3><p class="hint" style="margin-bottom:.8rem">Maksimal 100 karakter per komentar, 10 komentar per negara per hari. Hapus komentar yang tidak pantas.</p><div id="clist"></div></section>`;
+  }
+  const ovOf = key => S.overrides.find(o => o.key === key) || {};
+  function syncNewsCat() {
+    const c = $('#n-cat'); if (!c) return;
+    const arch = !!ACAT[c.value], up = n => { const el = document.querySelector(`[data-f=${n}]`); return el && el.closest('label'); };
+    $('#n-num').hidden = !arch; $('#n-arch-hint').hidden = !arch;
+    ['country', 'author', 'featured'].forEach(n => { const l = up(n); if (l) l.hidden = arch; });
+    const b = document.querySelector('#nf button[type=submit]'); if (b) b.textContent = arch ? 'Simpan ke Arsip Kekaisaran' : 'Terbitkan sekarang';
+  }
+  function drawExtraNews() {
+    const al = $('#alist'), sl = $('#slist'), cl = $('#clist'); if (!al) return;
+    al.innerHTML = `<div class="adm-scroll"><table class="adm-table"><thead><tr><th>Judul</th><th>Jenis</th><th>Nomor</th><th>Tanggal</th><th></th></tr></thead><tbody>${S.archive.slice().reverse().map(a => `<tr data-aid="${e(a.id)}"><td><b>${e(a.title_id)}</b></td><td>${e(ACAT[a.cat] || a.cat)}</td><td>${e(a.num || '—')}</td><td>${e(a.date_label)}</td><td><button class="adm-btn danger sm" data-act="ar-del">Hapus</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Belum ada dokumen arsip dari dashboard.</td></tr>'}</tbody></table></div>`;
+    sl.innerHTML = `<div class="adm-scroll"><table class="adm-table"><thead><tr><th>Judul</th><th>Tanggal</th><th>Status</th><th></th></tr></thead><tbody>${S.staticNews.map(n => {
+      const o = ovOf(n.key), st = o.hidden ? '<span class="pill draft">Disembunyikan</span>' : (n.hot && !o.unhot ? '<span class="pill star">Hotline</span>' : (o.unhot ? '<span class="pill">Hotline dilepas</span>' : '<span class="muted">—</span>'));
+      const bt = o.hidden ? '<button class="adm-btn ghost sm" data-act="sn-restore">Pulihkan</button>'
+        : `${n.hot && !o.unhot ? '<button class="adm-btn ghost sm" data-act="sn-unhot">Lepas Hotline</button>' : ''}${o.unhot ? '<button class="adm-btn ghost sm" data-act="sn-restore">Pulihkan Hotline</button>' : ''}<button class="adm-btn danger sm" data-act="sn-hide">Hapus</button>`;
+      return `<tr data-sk="${e(n.key)}"><td><b>${e(n.title)}</b></td><td>${e(n.date)}</td><td>${st}</td><td class="adm-row" style="gap:.3rem">${bt}</td></tr>`;
+    }).join('')}</tbody></table></div>`;
+    cl.innerHTML = `<div class="adm-scroll"><table class="adm-table"><thead><tr><th>Waktu</th><th>Negara</th><th>Komentar</th><th>Berita</th><th></th></tr></thead><tbody>${S.comments.map(c => `<tr data-cid2="${c.id}"><td>${e(new Date(c.at).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</td><td>${e(c.country)}</td><td>${e(c.text)}</td><td>${e(c.news_title)}</td><td><button class="adm-btn danger sm" data-act="cm-del">Hapus</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Belum ada komentar.</td></tr>'}</tbody></table></div>`;
   }
   function drawNewsList() {
+    drawExtraNews(); syncNewsCat();
     const host = $('#nlist'); if (!host) return;
     const f = S.fN, q = f.q;
     const rows = S.news.slice().reverse().filter(n => (!f.c || n.cat === f.c) && (!q || (n.title_id + ' ' + n.country).toLowerCase().includes(q)));
@@ -156,8 +227,10 @@
         <label>Nama pemimpin<input id="c-leader" maxlength="120" required></label>
         <label>Populasi (angka saat ini)<input id="c-pop" inputmode="numeric" required></label>
         <label>Ras<input id="c-race" maxlength="60" required></label>
-        <label>ID<input id="c-id" maxlength="11" required placeholder="RQ-XXX-0000" autocapitalize="characters" spellcheck="false"></label></div>
-      <p class="hint" id="c-hint">Divisi mengikuti ID: angka pertama 1 = Alnitak, 2 = Alnilam, 3 = Mintaka. Populasi diisi dengan angka yang tampil sekarang; pertumbuhan per tahun dihitung otomatis.</p>
+        <label>Kode negara (3 huruf)<input id="c-code" maxlength="3" pattern="[A-Za-z0-9]{3}" required autocapitalize="characters" spellcheck="false"></label>
+        <label>Divisi<select id="c-div"><option value="1">Alnitak (angka depan 1)</option><option value="2">Alnilam (angka depan 2)</option><option value="3">Mintaka (angka depan 3)</option></select></label></div>
+      <p class="hint" id="c-prev"></p>
+      <p class="hint" id="c-hint">ID dibuat otomatis: RQ-KODE-[divisi][nomor urut]. Kode 3 karakter harus unik; kode dan nomor urut tidak pernah dipakai ulang, termasuk milik negara yang dihapus. Populasi diisi dengan angka yang tampil sekarang.</p>
       <div class="adm-row"><button class="adm-btn" type="submit" id="c-btn">Tambah negara</button><button type="button" class="adm-btn ghost" data-act="c-cancel" id="c-cancel" hidden>Batal</button></div></form></section>
       <section class="adm-panel"><h3>Daftar negara</h3><p class="hint" id="c-count" style="margin-bottom:.8rem"></p>
       <div class="adm-row" style="margin-bottom:.8rem"><input data-flt="fC.q" placeholder="Cari nama atau ID…" value="${e(S.fC.q)}" style="max-width:260px">
@@ -175,13 +248,21 @@
       <td class="adm-row" style="gap:.3rem">${c.status === 'active' ? '<button class="adm-btn ghost sm" data-act="c-edit">Renew</button><button class="adm-btn danger sm" data-act="c-remove">Hapus</button>' : '<button class="adm-btn ghost sm" data-act="c-restore">Pulihkan</button>'}</td></tr>`).join('')
       || '<tr><td colspan="7" class="muted">Tidak ada negara yang cocok.</td></tr>';
   }
+  function previewId() {
+    const p = $('#c-prev'); if (!p) return;
+    if (S.cedit) { p.textContent = 'ID: ' + S.cedit + ' (tidak berubah).'; return; }
+    const dv = Number($('#c-div').value), div = ['', 'alnitak', 'alnilam', 'mintaka'][dv], code = ($('#c-code').value || 'XXX').toUpperCase().padEnd(3, 'X');
+    const seq = Math.max(0, ...S.reg.countries.filter(c => c.div === div).map(c => parseInt(c.id.slice(-3), 10) || 0)) + 1;
+    p.textContent = 'ID yang akan dibuat: RQ-' + code + '-' + dv + String(seq).padStart(3, '0') + ' (divisi ' + DIVNAME[dv] + ').';
+  }
   function fillCountryForm() {
     const c = S.cedit && S.reg.countries.find(x => x.id === S.cedit);
     if (!$('#cf')) return;
     $('#c-title').textContent = c ? 'Renew negara: ' + c.name : 'Tambah negara';
     $('#c-btn').textContent = c ? 'Simpan perubahan' : 'Tambah negara';
-    $('#c-cancel').hidden = !c; $('#c-id').readOnly = !!c;
-    if (c) { $('#c-name').value = c.name; $('#c-leader').value = c.leader; $('#c-pop').value = String(curPop(c)); $('#c-race').value = c.race; $('#c-id').value = c.id; }
+    $('#c-cancel').hidden = !c; $('#c-code').disabled = $('#c-div').disabled = !!c;
+    if (c) { $('#c-name').value = c.name; $('#c-leader').value = c.leader; $('#c-pop').value = String(curPop(c)); $('#c-race').value = c.race; $('#c-code').value = c.id.slice(3, 6); $('#c-div').value = c.id.slice(-4, -3); }
+    previewId();
   }
 
   /* ---------- 4. foto: Footage dan Wall of Fame ---------- */
@@ -189,18 +270,27 @@
   const prettyName = f => f.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim().replace(/(^|\s)(\p{L})/gu, (m, a, c) => a + c.toUpperCase());
   const loadBitmap = async file => {
     if (typeof createImageBitmap === 'function') { try { return await createImageBitmap(file); } catch (x) { /* coba cara lain */ } }
-    return new Promise((res, rej) => { const u = URL.createObjectURL(file), im = new Image(), tm = setTimeout(() => rej(new Error('decode')), 20000); im.onload = () => { clearTimeout(tm); res(im); }; im.onerror = () => { clearTimeout(tm); rej(new Error('decode')); }; im.src = u; });
+    return new Promise((res, rej) => { const u = URL.createObjectURL(file), im = new Image(), done = () => { clearTimeout(tm); URL.revokeObjectURL(u); }, tm = setTimeout(() => { done(); rej(new Error('decode')); }, 20000); im.onload = () => { done(); res(im); }; im.onerror = () => { done(); rej(new Error('decode')); }; im.src = u; });
   };
   const encode = (canvas, type, q) => new Promise(res => canvas.toBlob(res, type, q));
   async function render2(bm, maxSide, limit, first) {
     let w = bm.width || bm.naturalWidth, h = bm.height || bm.naturalHeight, k = Math.min(1, maxSide / Math.max(w, h));
+    let useWebp = null;
     for (let round = 0; round < 5; round++) {
       const cw = Math.max(1, Math.round(w * k)), ch = Math.max(1, Math.round(h * k)), c = document.createElement('canvas'); c.width = cw; c.height = ch;
       const g = c.getContext('2d'); if (!g) return null;
+      if (useWebp === null) {
+        g.drawImage(bm, 0, 0, cw, ch);
+        const probe = await encode(c, 'image/webp', first);
+        useWebp = !!(probe && probe.type === 'image/webp');
+        if (useWebp && probe.size <= limit) return { blob: probe, w: cw, h: ch };
+        if (!useWebp) { g.fillStyle = '#fff'; g.fillRect(0, 0, cw, ch); g.drawImage(bm, 0, 0, cw, ch); }
+      } else {
+        if (!useWebp) { g.fillStyle = '#fff'; g.fillRect(0, 0, cw, ch); }
+        g.drawImage(bm, 0, 0, cw, ch);
+      }
       for (const q of [first, first - .08, first - .16, first - .26, first - .36]) {
-        let b = await encode(c, 'image/webp', q);
-        if (!b || b.type !== 'image/webp') { g.clearRect(0, 0, cw, ch); g.fillStyle = '#fff'; g.fillRect(0, 0, cw, ch); g.drawImage(bm, 0, 0, cw, ch); b = await encode(c, 'image/jpeg', q); }
-        else { g.clearRect(0, 0, cw, ch); g.drawImage(bm, 0, 0, cw, ch); b = await encode(c, 'image/webp', q); }
+        const b = await encode(c, useWebp ? 'image/webp' : 'image/jpeg', q);
         if (b && b.size <= limit) return { blob: b, w: cw, h: ch };
       }
       k *= .8;
@@ -292,11 +382,17 @@
   }
   const actions = {
     logout: () => signOut(),
-    'infl-on': b => { S.inflOn = b.dataset.v === '1'; document.querySelectorAll('[data-act="infl-on"]').forEach(x => x.classList.toggle('on', (x.dataset.v === '1') === S.inflOn)); },
+    'infl-on': b => { S.inflMode = b.dataset.v; document.querySelectorAll('[data-act="infl-on"]').forEach(x => x.classList.toggle('on', x.dataset.v === S.inflMode)); warnInfl(); },
+    't-log': b => busy(b, async () => {
+      const id = b.closest('tr').dataset.tid, rows = await api('rfas_treasury_log', { p_country: id }), nm = (S.reg.countries.find(c => c.id === id) || {}).name || id;
+      $('#tlog').innerHTML = `<h4>Riwayat kas: ${e(nm)}</h4><ul class="log">${rows.map(r => `<li><time>${e(new Date(r.at).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }))} WIB</time><span><b>${{ init: 'Kas awal', income: 'Pendapatan tahunan', spend: 'Pengurangan' }[r.kind]}</b> ${r.kind === 'spend' ? '−' : '+'}${num(r.amount)} → saldo ${num(r.balance_after)}${r.note ? ' — ' + e(r.note) : ''} <small class="muted">(${e(r.actor || '')})</small></span></li>`).join('') || '<li class="muted">Belum ada riwayat.</li>'}</ul>`;
+    }),
     'save-infl': b => busy(b, async () => {
       const rate = Number($('#i-rate').value);
       if (!isFinite(rate) || rate < 0 || rate > 10000) return toast('Tarif inflasi harus 0–10000.', 'err');
-      const r = await api('rfas_set_inflation', { p_on: S.inflOn, p_rate: rate, p_date: $('#i-date').value.trim(), p_note: $('#i-note').value.trim() });
+      const mode = S.inflMode === 'off' ? ((S.eco.inflation && S.eco.inflation.mode) || 'inflation') : S.inflMode;
+      if (mode === 'deflation' && rate > 95) return toast('Tarif deflasi maksimal 95%.', 'err');
+      const r = await api('rfas_set_inflation', { p_on: S.inflMode !== 'off', p_rate: rate, p_mode: mode, p_date: $('#i-date').value.trim(), p_note: $('#i-note').value.trim() });
       await loadAll(); drawView(); toast(r && r.changed ? 'Inflasi disimpan. Semua negara dihitung ulang.' : 'Tidak ada perubahan pada inflasi.');
     }),
     'as-save': b => busy(b, async () => {
@@ -338,6 +434,11 @@
       const c = S.reg.countries.find(x => x.id === b.closest('tr').dataset.cid);
       await api('rfas_country_restore', { p_id: c.id }); await loadAll(); drawView(); toast(c.name + ' dipulihkan.');
     }),
+    'sn-hide': b => busy(b, async () => { const k = b.closest('tr').dataset.sk, n = S.staticNews.find(x => x.key === k); if (!confirm('Hapus berita lama "' + n.title + '" dari situs?\nBisa dipulihkan lagi dari daftar ini.')) return; await api('rfas_news_override', { p_key: k, p_hidden: true, p_unhot: !!ovOf(k).unhot }); await loadAll(); drawNewsList(); toast('Berita lama disembunyikan dari situs.'); }),
+    'sn-unhot': b => busy(b, async () => { const k = b.closest('tr').dataset.sk; await api('rfas_news_override', { p_key: k, p_hidden: false, p_unhot: true }); await loadAll(); drawNewsList(); toast('Hotline dilepas dari pita berita kilat.'); }),
+    'sn-restore': b => busy(b, async () => { const k = b.closest('tr').dataset.sk; await api('rfas_news_override', { p_key: k, p_hidden: false, p_unhot: false }); await loadAll(); drawNewsList(); toast('Dipulihkan.'); }),
+    'ar-del': b => busy(b, async () => { const a = S.archive.find(x => x.id === b.closest('tr').dataset.aid); if (!confirm('Hapus dokumen arsip "' + a.title_id + '" secara permanen?')) return; await api('rfas_archive_delete', { p_id: a.id }); await loadAll(); drawNewsList(); toast('Dokumen arsip dihapus.'); }),
+    'cm-del': b => busy(b, async () => { await api('rfas_comment_delete', { p_id: Number(b.closest('tr').dataset.cid2) }); await loadAll(); drawNewsList(); toast('Komentar dihapus.'); }),
     'ed-lang': b => { const id = b.dataset.v === 'id'; $('#ed-id').hidden = !id; $('#ed-en').hidden = id; b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); },
     'news-hot': b => busy(b, async () => {
       const n = S.news.find(x => x.id === b.closest('tr').dataset.nid);
@@ -368,6 +469,9 @@
     const t = ev.target;
     if (t.id === 'm-file') { addFiles([...t.files]); t.value = ''; }
     if (t.id === 'm-kind' || t.id === 'm-wtype') syncKind();
+    if (t.id === 'i-rate') warnInfl();
+    if (t.id === 'c-code' || t.id === 'c-div') previewId();
+    if (t.id === 'n-cat') syncNewsCat();
     if (t.matches && t.matches('[data-qt]')) { const q = S.queue[Number(t.closest('[data-q]').dataset.q)]; if (q) q.title = t.value; }
   }
   document.addEventListener('change', onFiles); document.addEventListener('input', onFiles);
@@ -387,14 +491,23 @@
         else { S.token = r.token; sessionStorage.setItem('rfas_t', r.token); S.loading = true; render(); await loadAll(); S.loading = false; }
       } catch (err) { S.token = ''; S.loginErr = 'Tidak dapat terhubung ke server. Coba lagi.'; sessionStorage.removeItem('rfas_t'); S.loading = false; }
       S.busy = false; render();
+    } else if (ev.target.id === 'tf') {
+      const id = $('#t-country').value, kind = $('#t-kind').value, amt = parseAmount($('#t-amt').value), note = $('#t-note').value.trim();
+      if (!isFinite(amt) || amt < (kind === 'spend' ? 0.01 : 0)) return toast('Isi jumlah yang valid.', 'err');
+      if (kind === 'spend' && !note) return toast('Alasan wajib diisi untuk pengurangan kas.', 'err');
+      busy(ev.target.querySelector('button[type=submit]'), async () => {
+        const r = await api(kind === 'init' ? 'rfas_treasury_init' : 'rfas_treasury_spend', kind === 'init' ? { p_country: id, p_amount: amt } : { p_country: id, p_amount: amt, p_note: note });
+        const nm = (S.reg.countries.find(c => c.id === id) || {}).name || id;
+        await loadAll(); drawView(); toast(kind === 'init' ? 'Kas awal ' + nm + ' diatur: ' + num(r.balance) + ' Tael Emas.' : 'Kas ' + nm + ' dikurangi. Saldo: ' + num(r.balance) + ' Tael Emas.');
+      });
     } else if (ev.target.id === 'cf') {
       const editing = !!S.cedit, pop = String($('#c-pop').value).replace(/[^0-9]/g, '');
-      const c = { id: $('#c-id').value.trim().toUpperCase(), name: $('#c-name').value.trim(), leader: $('#c-leader').value.trim(), pop: pop ? Number(pop) : NaN, race: $('#c-race').value.trim() };
-      if (!c.name || !c.leader || !c.race || !c.id) return toast('Semua kolom wajib diisi.', 'err');
+      const c = Object.assign(editing ? { id: S.cedit } : { code: $('#c-code').value.trim().toUpperCase(), div: Number($('#c-div').value) }, { name: $('#c-name').value.trim(), leader: $('#c-leader').value.trim(), pop: pop ? Number(pop) : NaN, race: $('#c-race').value.trim() });
+      if (!c.name || !c.leader || !c.race || (!editing && !c.code)) return toast('Semua kolom wajib diisi.', 'err');
       if (!Number.isFinite(c.pop)) return toast('Populasi harus berupa angka.', 'err');
       busy($('#c-btn'), async () => {
-        await api(editing ? 'rfas_country_renew' : 'rfas_country_add', { p_country: c });
-        const name = c.name; S.cedit = ''; await loadAll(); drawView(); toast(editing ? name + ' diperbarui.' : name + ' ditambahkan (divisi ' + DIVNAME[c.id.slice(-4, -3)] + ').');
+        const r = await api(editing ? 'rfas_country_renew' : 'rfas_country_add', { p_country: c });
+        const name = c.name; S.cedit = ''; await loadAll(); drawView(); toast(editing ? name + ' diperbarui.' : name + ' ditambahkan dengan ID ' + r.id + ' (divisi ' + DIVNAME[r.id.slice(-4, -3)] + ').');
       });
     } else if (ev.target.id === 'mf') {
       const m = S.media.find(x => x.id === S.medit); if (!m) return;
@@ -407,6 +520,9 @@
       if (!String(n.title_id || '').trim()) return toast('Judul (Indonesia) wajib diisi.', 'err');
       if (!String(n.body_id || '').trim()) return toast('Isi berita (Indonesia) wajib diisi.', 'err');
       const btn = ev.target.querySelector('button[type=submit]');
+      if (ACAT[n.cat]) {
+        return busy(btn, async () => { await api('rfas_archive_save', { p_item: { cat: n.cat, num: n.num || '', date_label: n.date_label || '', title_id: n.title_id, title_en: n.title_en || '', body_id: n.body_id, body_en: n.body_en || '' } }); await loadAll(); drawView(); toast('Dokumen disimpan ke Arsip Kekaisaran (' + ACAT[n.cat] + ').'); });
+      }
       busy(btn, async () => { await api('rfas_news_save', { p_news: n }); await loadAll(); drawView(); toast('Berita diterbitkan' + (n.featured ? ' sebagai Hotline.' : '.')); });
     }
   });

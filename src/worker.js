@@ -7,7 +7,9 @@
 const WEEK = 7 * 864e5;
 const CATS = ['announcement', 'government', 'science', 'diplomacy', 'civilization', 'statenews', 'statearchive', 'doctrine', 'economy'];
 const IND = ['industry', 'trade', 'infra', 'hr', 'stability', 'external'];
-const COND = ['good', 'normal', 'bad'];
+const COND = ['vgood', 'good', 'normal', 'bad', 'vbad'];   // sangat baik, baik, normal, buruk, sangat buruk
+import { ensureSchema } from './migrate.js';
+import Econ from '../assets/js/economy.js';   // rumus sama persis dengan yang dipakai situs
 const enc = new TextEncoder();
 
 class HttpErr extends Error { constructor(status, message) { super(message); this.status = status; } }
@@ -23,13 +25,16 @@ const norm = p => String(p ?? '').replace(/\s+/g, '').toUpperCase();
 const pretty = k => k.replace(/\(A\)$/, ' (A)');
 const iso = t => (t === null || t === undefined ? null : new Date(t).toISOString());
 const str = (v, max, code = 'TOO_LONG') => { const s = String(v ?? ''); if (s.length > max) throw bad(code); return s; };
+const fnv = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(16).padStart(8, '0'); };
+const money = x => Math.round(x * 100) / 100;
+const wibDay = t => new Date(t + 7 * 3600e3).toISOString().slice(0, 10);
 const ipHash = async req => (await sha256hex('rfas|' + (req.headers.get('cf-connecting-ip') || 'local'))).slice(0, 24);
 
 const staticCache = {};
 async function getStatic(ctx, path) {
   const c = staticCache[path];
   if (c && Date.now() - c.t < 60000) return c.v;
-  const r = await ctx.env.ASSETS.fetch(new URL(path, ctx.request.url));
+  const r = await ctx.env.ASSETS.fetch(new URL(path, ctx.request ? ctx.request.url : 'https://assets.invalid/'));
   if (!r.ok) throw new HttpErr(500, 'STATIC_UNAVAILABLE');
   const v = await r.json();
   staticCache[path] = { t: Date.now(), v };
@@ -81,9 +86,9 @@ async function publicCountries(db) {
   return { countries: rows.filter(r => r.status === 'active').map(r => ({ id: r.id, name: r.name, leader: r.leader, pop: r.pop_base, race: r.race, div: r.div })), removed: rows.filter(r => r.status === 'removed').map(r => r.id) };
 }
 
-const upsertCountry = (db, c, status, by, now) => db.prepare(`INSERT INTO rfas_countries(id, name, leader, pop_base, race, div, status, updated_at, updated_by) VALUES(?,?,?,?,?,?,?,?,?)
+const upsertCountry = (db, c, status, by, now) => db.prepare(`INSERT INTO rfas_countries(id, name, leader, pop_base, race, div, seq, status, updated_at, updated_by) VALUES(?,?,?,?,?,?,?,?,?,?)
   ON CONFLICT(id) DO UPDATE SET name = excluded.name, leader = excluded.leader, pop_base = excluded.pop_base, race = excluded.race, div = excluded.div, status = excluded.status, updated_at = excluded.updated_at, updated_by = excluded.updated_by`)
-  .bind(c.id, c.name, c.leader, c.pop, c.race, c.div, status, now, by);
+  .bind(c.id, c.name, c.leader, c.pop, c.race, c.div, parseInt(c.id.slice(-3), 10), status, now, by);
 
 /* populasi yang diketik admin = angka yang tampil sekarang; yang disimpan = dasar (dikurangi pertumbuhan tahun berjalan) */
 async function popBase(ctx, growth, shown) {
@@ -97,21 +102,30 @@ const cleanCountry = c => ({ name: String(c.name ?? '').trim(), leader: String(c
 
 async function countryAdd(ctx, db, k, a) {
   const c = a.p_country && typeof a.p_country === 'object' ? a.p_country : {};
-  const id = String(c.id ?? '').trim().toUpperCase();
-  if (!/^RQ-[A-Z0-9]{3}-\d{4}$/.test(id)) throw bad('INVALID_ID');
-  const div = DIVS[id.slice(-4, -3)];
-  if (!div) throw bad('INVALID_ID_DIVISION');
-  const f = cleanCountry(c);
+  const code = String(c.code ?? '').trim().toUpperCase();
+  if (!/^[A-Z0-9]{3}$/.test(code)) throw bad('INVALID_CODE');
+  const dv = Number(c.div);
+  if (!DIVS[dv]) throw bad('INVALID_DIVISION');
+  const div = DIVS[dv], f = cleanCountry(c);
   if (!f.name || f.name.length > 120) throw bad('INVALID_NAME');
   if (!f.leader || f.leader.length > 120) throw bad('INVALID_LEADER');
   if (!f.race || f.race.length > 60) throw bad('INVALID_RACE');
-  const reg = await registry(ctx, db);
-  const ex = reg.list.find(x => x.id === id);
-  if (ex) throw new HttpErr(409, ex.status === 'removed' ? 'ID_REMOVED' : 'ID_EXISTS');
+  let reg = await registry(ctx, db);
+  if (reg.list.some(x => x.id.slice(3, 6) === code)) throw new HttpErr(409, 'CODE_EXISTS');
   if (reg.list.some(x => x.status === 'active' && x.div === div && x.name.toLowerCase() === f.name.toLowerCase())) throw new HttpErr(409, 'NAME_EXISTS');
   const pop = await popBase(ctx, reg.growth, c.pop);
-  await db.batch([upsertCountry(db, { id, ...f, pop, div }, 'active', pretty(k), Date.now()), await audit(db, k, 'country_add', id, { name: f.name, div })]);
-  return { id, div };
+  for (let attempt = 0; attempt < 4; attempt++) {
+    if (attempt) reg = await registry(ctx, db);
+    // nomor urut = nomor tertinggi di divisi itu (termasuk negara yang dihapus) + 1; nomor tidak pernah dipakai ulang
+    const seq = Math.max(0, ...reg.list.filter(x => x.div === div).map(x => parseInt(x.id.slice(-3), 10) || 0)) + 1;
+    if (seq > 999) throw new HttpErr(409, 'DIVISION_FULL');
+    const id = `RQ-${code}-${dv}${String(seq).padStart(3, '0')}`;
+    try {
+      await db.batch([upsertCountry(db, { id, ...f, pop, div }, 'active', pretty(k), Date.now()), await audit(db, k, 'country_add', id, { name: f.name, div })]);
+      return { id, div, seq };
+    } catch (e) { if (!/UNIQUE|constraint/i.test(String(e && e.message))) throw e; }
+  }
+  throw new HttpErr(409, 'ID_CONFLICT');
 }
 
 async function countryRenew(ctx, db, k, a) {
@@ -253,7 +267,7 @@ async function mediaDelete(db, k, a) {
 }
 
 /* ---------- publik ---------- */
-async function publicEconomy(db) {
+async function economyCore(db) {
   const s = await db.prepare('SELECT * FROM rfas_settings WHERE id = 1').first();
   const hist = (await db.prepare('SELECT * FROM rfas_inflation_history ORDER BY id').all()).results;
   const asm = (await db.prepare('SELECT * FROM rfas_assessments').all()).results;
@@ -261,10 +275,76 @@ async function publicEconomy(db) {
   for (const a of asm) assessments[a.country_id] = { industry: a.industry, trade: a.trade, infra: a.infra, hr: a.hr, stability: a.stability, external: a.ext, note: a.note };
   return {
     currency: 'Tael Emas', updated: s.updated_label, baseIncome: s.base_income, provisionalBaseIncome: s.base_income,
-    inflation: { on: !!s.infl_on, rate: s.infl_rate },
-    inflationHistory: hist.map(h => ({ date: h.date_label, on: !!h.infl_on, rate: h.rate, note: h.note })),
+    inflation: { on: !!s.infl_on, rate: s.infl_rate, mode: s.infl_mode },
+    inflationHistory: hist.map(h => ({ date: h.date_label, on: !!h.infl_on, rate: h.rate, mode: h.mode, note: h.note })),
     model: JSON.parse(s.model), assessments
   };
+}
+
+/* Kas negara: tiap pergantian tahun Requorion (Kamis 00.00 WIB) server menambah kas sebesar pendapatan RIIL negara.
+   Berjalan lewat Cron Trigger; juga "menyusul" saat ada yang membuka data (aman diulang: satu tahun hanya dikreditkan sekali). */
+async function settleTreasury(ctx, db) {
+  const cur = (await weekInfo(ctx)).year;
+  const due = (await db.prepare('SELECT country_id, last_year FROM rfas_treasury WHERE last_year < ?').bind(cur).all()).results;
+  if (!due.length) return 0;
+  const E = await economyCore(db), active = new Set((await registry(ctx, db)).list.filter(c => c.status === 'active').map(c => c.id));
+  let n = 0;
+  for (const r of due) {
+    if (!active.has(r.country_id)) { await db.prepare('UPDATE rfas_treasury SET last_year = ? WHERE country_id = ? AND last_year < ?').bind(cur, r.country_id, cur).run(); continue; }
+    const real = money(Econ.calc(E, E.assessments[r.country_id]).real);
+    for (let y = r.last_year + 1; y <= cur && y - r.last_year <= 520; y++) {
+      const u = await db.prepare('UPDATE rfas_treasury SET balance = round(balance + ?, 2), last_year = ?, updated_at = ? WHERE country_id = ? AND last_year = ? RETURNING balance').bind(real, y, Date.now(), r.country_id, y - 1).first();
+      if (!u) break;
+      await db.prepare("INSERT OR IGNORE INTO rfas_treasury_log(at, country_id, kind, amount, balance_after, year, note, actor) VALUES(?,?,'income',?,?,?,?,'server')").bind(Date.now(), r.country_id, real, u.balance, y, 'Pendapatan riil tahun ' + y).run();
+      n++;
+    }
+  }
+  return n;
+}
+
+async function publicEconomy(ctx, db) {
+  await settleTreasury(ctx, db);
+  const E = await economyCore(db);
+  E.treasury = {};
+  for (const r of (await db.prepare('SELECT country_id, balance FROM rfas_treasury').all()).results) E.treasury[r.country_id] = r.balance;
+  return E;
+}
+
+async function treasuryInit(ctx, db, k, a) {
+  const id = String(a.p_country ?? '').trim().toUpperCase(), amt = a.p_amount;
+  if (!(await activeIds(ctx, db)).has(id)) throw bad('INVALID_COUNTRY');
+  if (typeof amt !== 'number' || !isFinite(amt) || amt < 0 || amt > 1e15) throw bad('INVALID_AMOUNT');
+  if (await db.prepare('SELECT 1 x FROM rfas_treasury WHERE country_id = ?').bind(id).first()) throw new HttpErr(409, 'ALREADY_INIT');
+  const year = (await weekInfo(ctx)).year, b = money(amt), now = Date.now();
+  await db.batch([
+    db.prepare('INSERT INTO rfas_treasury(country_id, balance, last_year, updated_at) VALUES(?,?,?,?)').bind(id, b, year, now),
+    db.prepare("INSERT INTO rfas_treasury_log(at, country_id, kind, amount, balance_after, year, note, actor) VALUES(?,?,'init',?,?,?,?,?)").bind(now, id, b, b, year, 'Kas awal', pretty(k)),
+    await audit(db, k, 'treasury_init', id, { amount: b })
+  ]);
+  return { balance: b };
+}
+
+async function treasurySpend(ctx, db, k, a) {
+  const id = String(a.p_country ?? '').trim().toUpperCase(), amt = a.p_amount, note = String(a.p_note ?? '').trim();
+  if (typeof amt !== 'number' || !isFinite(amt) || amt <= 0 || amt > 1e15) throw bad('INVALID_AMOUNT');
+  if (!note || note.length > 200) throw bad('NOTE_REQUIRED');
+  await settleTreasury(ctx, db);
+  const cur = await db.prepare('SELECT balance FROM rfas_treasury WHERE country_id = ?').bind(id).first();
+  if (!cur) throw new HttpErr(404, 'TREASURY_NOT_SET');
+  const x = money(amt), now = Date.now();
+  const u = await db.prepare('UPDATE rfas_treasury SET balance = round(balance - ?, 2), updated_at = ? WHERE country_id = ? AND balance >= ? RETURNING balance').bind(x, now, id, x).first();
+  if (!u) throw new HttpErr(409, 'INSUFFICIENT_FUNDS');
+  await db.batch([
+    db.prepare("INSERT INTO rfas_treasury_log(at, country_id, kind, amount, balance_after, year, note, actor) VALUES(?,?,'spend',?,?,?,?,?)").bind(now, id, x, u.balance, (await weekInfo(ctx)).year, note, pretty(k)),
+    await audit(db, k, 'treasury_spend', id, { amount: x, note })
+  ]);
+  return { balance: u.balance };
+}
+
+async function treasuryLog(db, a) {
+  const id = String(a.p_country ?? '').trim().toUpperCase();
+  const rows = (await db.prepare('SELECT * FROM rfas_treasury_log WHERE country_id = ? ORDER BY id DESC LIMIT 60').bind(id).all()).results;
+  return rows.map(r => ({ ...r, at: iso(r.at) }));
 }
 
 async function publicNews(db) {
@@ -337,20 +417,24 @@ async function adminLoad(ctx, db, k) {
   const log = (await db.prepare('SELECT * FROM rfas_audit ORDER BY id DESC LIMIT 40').all()).results.map(r => ({ ...r, at: iso(r.at), detail: r.detail ? JSON.parse(r.detail) : null }));
   const reg = await registry(ctx, db), wk = await weekInfo(ctx);
   const media = (await db.prepare(`SELECT ${MEDIA_COLS} FROM rfas_media ORDER BY created_at`).all()).results.map(mediaMeta);
-  return { media, me: { admin_id: me.admin_id, name: me.display_name }, economy: await publicEconomy(db), news, audit: log,
+  const archive = (await db.prepare('SELECT id, cat, num, date_label, title_id, title_en, created_at FROM rfas_archive ORDER BY created_at').all()).results.map(r => ({ ...r, created_at: iso(r.created_at) }));
+  const treasury = (await db.prepare('SELECT country_id, balance, last_year FROM rfas_treasury').all()).results;
+  return { media, archive, treasury, overrides: await publicOverrides(db), comments: await commentsRecent(ctx, db),
+    me: { admin_id: me.admin_id, name: me.display_name }, economy: await publicEconomy(ctx, db), news, audit: log,
     registry: { countries: reg.list.map(c => ({ id: c.id, name: c.name, leader: c.leader, pop: c.pop, race: c.race, div: c.div, status: c.status, fromBase: c.fromBase })), year: wk.year, perYear: reg.growth.perYear, baseYear: reg.growth.baseYear } };
 }
 
 async function setInflation(db, k, a) {
-  const on = a.p_on, rate = a.p_rate;
-  if (typeof on !== 'boolean' || typeof rate !== 'number' || !isFinite(rate) || rate < 0 || rate > 10000) throw bad('INVALID_INFLATION');
+  const on = a.p_on, rate = a.p_rate, mode = a.p_mode === undefined || a.p_mode === null ? 'inflation' : a.p_mode;
+  if (!['inflation', 'deflation'].includes(mode)) throw bad('INVALID_MODE');
+  if (typeof on !== 'boolean' || typeof rate !== 'number' || !isFinite(rate) || rate < 0 || rate > (mode === 'deflation' ? 95 : 10000)) throw bad('INVALID_INFLATION');
   const date = str(a.p_date, 40), note = str(a.p_note, 300), now = Date.now();
-  const s = await db.prepare('SELECT infl_on, infl_rate, updated_label FROM rfas_settings WHERE id = 1').first();
-  const changed = !!s.infl_on !== on || s.infl_rate !== rate;
-  const st = [db.prepare('UPDATE rfas_settings SET infl_on = ?, infl_rate = ?, updated_label = ?, updated_at = ? WHERE id = 1').bind(on ? 1 : 0, rate, date || s.updated_label, now)];
+  const s = await db.prepare('SELECT infl_on, infl_rate, infl_mode, updated_label FROM rfas_settings WHERE id = 1').first();
+  const changed = !!s.infl_on !== on || s.infl_rate !== rate || s.infl_mode !== mode;
+  const st = [db.prepare('UPDATE rfas_settings SET infl_on = ?, infl_rate = ?, infl_mode = ?, updated_label = ?, updated_at = ? WHERE id = 1').bind(on ? 1 : 0, rate, mode, date || s.updated_label, now)];
   if (changed) {
-    st.push(db.prepare('INSERT INTO rfas_inflation_history(at, date_label, infl_on, rate, note, actor) VALUES(?,?,?,?,?,?)').bind(now, date, on ? 1 : 0, rate, note, pretty(k)));
-    st.push(await audit(db, k, 'inflation', null, { from: { on: !!s.infl_on, rate: s.infl_rate }, to: { on, rate }, note }));
+    st.push(db.prepare('INSERT INTO rfas_inflation_history(at, date_label, infl_on, rate, mode, note, actor) VALUES(?,?,?,?,?,?,?)').bind(now, date, on ? 1 : 0, rate, mode, note, pretty(k)));
+    st.push(await audit(db, k, 'inflation', null, { from: { on: !!s.infl_on, rate: s.infl_rate, mode: s.infl_mode }, to: { on, rate, mode }, note }));
   }
   await db.batch(st);
   return { changed };
@@ -427,13 +511,122 @@ async function newsDelete(db, k, a) {
   return null;
 }
 
+/* ---------- berita lama (data.json): sembunyikan / lepas Hotline ---------- */
+async function staticNews(ctx) {
+  const D = await getStatic(ctx, '/assets/data/data.json');
+  const m = new Map();
+  for (const n of D.news || []) m.set(fnv(String(n.date) + '|' + String(n.id && n.id[0])), String((n.id && n.id[0]) || ''));
+  return m;
+}
+async function newsOverride(ctx, db, k, a) {
+  const key = String(a.p_key ?? '');
+  if (!/^[0-9a-f]{8}$/.test(key)) throw bad('INVALID_KEY');
+  const title = (await staticNews(ctx)).get(key);
+  if (title === undefined) throw new HttpErr(404, 'NEWS_NOT_FOUND');
+  const hidden = a.p_hidden ? 1 : 0, unhot = a.p_unhot ? 1 : 0;
+  await db.batch([
+    hidden || unhot
+      ? db.prepare('INSERT INTO rfas_news_overrides(key, title, hidden, unhot, updated_at, updated_by) VALUES(?,?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET hidden = excluded.hidden, unhot = excluded.unhot, updated_at = excluded.updated_at, updated_by = excluded.updated_by').bind(key, title.slice(0, 200), hidden, unhot, Date.now(), pretty(k))
+      : db.prepare('DELETE FROM rfas_news_overrides WHERE key = ?').bind(key),
+    await audit(db, k, 'news_override', key, { title, hidden: !!hidden, unhot: !!unhot })
+  ]);
+  return null;
+}
+const publicOverrides = async db => (await db.prepare('SELECT key, hidden, unhot FROM rfas_news_overrides').all()).results.map(r => ({ key: r.key, hidden: !!r.hidden, unhot: !!r.unhot }));
+
+/* ---------- arsip dari dashboard: Dekret, Titah, Peraturan Kekaisaran, Peraturan Menteri ---------- */
+const ACATS = ['decree', 'edict', 'imperial', 'ministerial'];
+const excerpt = (t, n = 170) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length <= n ? t : t.slice(0, n).replace(/\s+\S*$/, '') + '…'; };
+const archiveItem = r => ({ cat: r.cat, num: r.num, date: r.date_label, file: 'arsip:db-' + r.id, text: [r.body_id, r.body_en || r.body_id],
+  id: [r.title_id, excerpt(r.body_id)], en: [r.title_en || r.title_id, excerpt(r.body_en || r.body_id)], dbid: r.id });
+const publicArchive = async db => (await db.prepare('SELECT * FROM rfas_archive ORDER BY created_at').all()).results.map(archiveItem);
+async function archiveSave(db, k, a) {
+  const it = a.p_item && typeof a.p_item === 'object' ? a.p_item : {};
+  if (!ACATS.includes(it.cat)) throw bad('INVALID_CATEGORY');
+  const f = { num: str(it.num, 40), date_label: str(it.date_label, 40), title_id: str(it.title_id, 300).trim(), title_en: str(it.title_en, 300).trim(), body_id: str(it.body_id, 40000), body_en: str(it.body_en, 40000) };
+  if (!f.title_id) throw bad('TITLE_REQUIRED');
+  if (!f.body_id.trim()) throw bad('BODY_REQUIRED');
+  const now = Date.now();
+  if (!it.id) {
+    const id = crypto.randomUUID();
+    await db.batch([db.prepare('INSERT INTO rfas_archive(id, cat, num, date_label, title_id, title_en, body_id, body_en, created_at, created_by) VALUES(?,?,?,?,?,?,?,?,?,?)')
+      .bind(id, it.cat, f.num, f.date_label, f.title_id, f.title_en, f.body_id, f.body_en, now, pretty(k)), await audit(db, k, 'archive_create', id, { cat: it.cat, title: f.title_id })]);
+    return id;
+  }
+  const r = await db.prepare('UPDATE rfas_archive SET cat = ?, num = ?, date_label = ?, title_id = ?, title_en = ?, body_id = ?, body_en = ? WHERE id = ?')
+    .bind(it.cat, f.num, f.date_label, f.title_id, f.title_en, f.body_id, f.body_en, String(it.id)).run();
+  if (!r.meta.changes) throw new HttpErr(404, 'ARCHIVE_NOT_FOUND');
+  await (await audit(db, k, 'archive_update', String(it.id), { cat: it.cat, title: f.title_id })).run();
+  return String(it.id);
+}
+async function archiveDelete(db, k, a) {
+  const id = String(a.p_id ?? '');
+  const cur = await db.prepare('SELECT title_id FROM rfas_archive WHERE id = ?').bind(id).first();
+  if (!cur) throw new HttpErr(404, 'ARCHIVE_NOT_FOUND');
+  await db.batch([db.prepare('DELETE FROM rfas_archive WHERE id = ?').bind(id), await audit(db, k, 'archive_delete', id, { title: cur.title_id })]);
+  return null;
+}
+
+/* ---------- komentar berita: maks. 100 karakter, 10 komentar per negara per hari (hari nyata, WIB), tanpa login ---------- */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+async function newsKeyOk(ctx, db, key) {
+  if (/^[0-9a-f]{8}$/.test(key)) return (await staticNews(ctx)).has(key);
+  if (UUID.test(key)) return !!(await db.prepare("SELECT 1 x FROM rfas_news WHERE id = ? AND status = 'published'").bind(key).first());
+  return false;
+}
+const commentCounts = async db => { const o = {}; for (const r of (await db.prepare('SELECT news_key, COUNT(*) n FROM rfas_comments GROUP BY news_key').all()).results) o[r.news_key] = r.n; return o; };
+async function commentsList(ctx, db, a) {
+  const key = String(a.p_news_key ?? '');
+  if (!(await newsKeyOk(ctx, db, key))) throw new HttpErr(404, 'NEWS_NOT_FOUND');
+  const names = new Map((await registry(ctx, db)).list.map(c => [c.id, c.name]));
+  const total = (await db.prepare('SELECT COUNT(*) n FROM rfas_comments WHERE news_key = ?').bind(key).first()).n;
+  const rows = (await db.prepare('SELECT id, country_id, text, at FROM rfas_comments WHERE news_key = ? ORDER BY id DESC LIMIT 100').bind(key).all()).results.reverse();
+  return { total, comments: rows.map(r => ({ id: r.id, country_id: r.country_id, country: names.get(r.country_id) || r.country_id, text: r.text, at: r.at })) };
+}
+async function commentAdd(ctx, db, a) {
+  const key = String(a.p_news_key ?? ''), id = String(a.p_country ?? '').trim().toUpperCase();
+  const text = String(a.p_text ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+  const len = Array.from(text).length;
+  if (len < 1) throw bad('TEXT_REQUIRED');
+  if (len > 100) throw bad('TEXT_TOO_LONG');
+  if (!(await newsKeyOk(ctx, db, key))) throw new HttpErr(404, 'NEWS_NOT_FOUND');
+  if (!(await activeIds(ctx, db)).has(id)) throw bad('INVALID_COUNTRY');
+  const now = Date.now(), day = wibDay(now), ip = await ipHash(ctx.request);
+  await db.prepare('DELETE FROM rfas_ratelimit WHERE at < ?').bind(now - 2 * 3600e3).run();
+  const lim = await db.prepare("SELECT COUNT(*) n FROM rfas_ratelimit WHERE kind = 'comment' AND ip_hash = ? AND at > ?").bind(ip, now - 3600e3).first();
+  if (lim.n >= 30) throw new HttpErr(429, 'TOO_MANY_REQUESTS');
+  const today = await db.prepare('SELECT COUNT(*) n FROM rfas_comments WHERE country_id = ? AND day = ?').bind(id, day).first();
+  if (today.n >= 10) throw new HttpErr(429, 'DAILY_LIMIT');
+  const dup = await db.prepare('SELECT 1 x FROM rfas_comments WHERE news_key = ? AND country_id = ? AND text = ? AND at > ?').bind(key, id, text, now - 600e3).first();
+  if (dup) throw new HttpErr(409, 'DUPLICATE');
+  await db.batch([db.prepare("INSERT INTO rfas_ratelimit(kind, ip_hash, at) VALUES('comment', ?, ?)").bind(ip, now),
+    db.prepare('INSERT INTO rfas_comments(news_key, country_id, text, at, day) VALUES(?,?,?,?,?)').bind(key, id, text, now, day)]);
+  const c = await db.prepare('SELECT COUNT(*) n FROM rfas_comments WHERE news_key = ?').bind(key).first();
+  return { ok: true, count: c.n, left: 10 - today.n - 1 };
+}
+async function commentDelete(db, k, a) {
+  const id = Number(a.p_id);
+  const cur = Number.isInteger(id) ? await db.prepare('SELECT country_id, text FROM rfas_comments WHERE id = ?').bind(id).first() : null;
+  if (!cur) throw new HttpErr(404, 'COMMENT_NOT_FOUND');
+  await db.batch([db.prepare('DELETE FROM rfas_comments WHERE id = ?').bind(id), await audit(db, k, 'comment_delete', String(id), { country: cur.country_id, text: cur.text })]);
+  return null;
+}
+async function commentsRecent(ctx, db) {
+  const names = new Map((await registry(ctx, db)).list.map(c => [c.id, c.name])), st = await staticNews(ctx);
+  const titles = new Map((await db.prepare('SELECT id, title_id FROM rfas_news').all()).results.map(r => [r.id, r.title_id]));
+  return (await db.prepare('SELECT id, news_key, country_id, text, at FROM rfas_comments ORDER BY id DESC LIMIT 100').all()).results
+    .map(r => ({ id: r.id, news_key: r.news_key, news_title: st.get(r.news_key) ?? titles.get(r.news_key) ?? '(berita dihapus)', country: names.get(r.country_id) || r.country_id, text: r.text, at: iso(r.at) }));
+}
+
 /* ---------- peta fungsi ---------- */
 const PUBLIC = {
-  rfas_public_economy: (c, db) => publicEconomy(db),
+  rfas_public_economy: (c, db) => publicEconomy(c, db),
   rfas_public_news: (c, db) => publicNews(db),
   rfas_public_countries: (c, db) => publicCountries(db),
   rfas_public_media: (c, db) => publicMedia(db),
-  rfas_public_site: async (c, db) => ({ news: await publicNews(db), countries: await publicCountries(db), media: await publicMedia(db) }),
+  rfas_public_site: async (c, db) => { const [news, countries, media, overrides, archive, commentCounts_] = await Promise.all([publicNews(db), publicCountries(db), publicMedia(db), publicOverrides(db), publicArchive(db), commentCounts(db)]); return { news, countries, media, overrides, archive, commentCounts: commentCounts_ }; },
+  rfas_comments_list: (c, db, a) => commentsList(c, db, a),
+  rfas_comment_add: (c, db, a) => commentAdd(c, db, a),
   rfas_sat_status: (c, db) => satStatus(c, db),
   rfas_sat_vote: (c, db, a) => satVote(c, db, a),
   rfas_login: (c, db, a) => login(c, db, a)
@@ -443,6 +636,13 @@ const ADMIN = {
   rfas_admin_load: (c, db, k) => adminLoad(c, db, k),
   rfas_set_inflation: (c, db, k, a) => setInflation(db, k, a),
   rfas_set_assessment: (c, db, k, a) => setAssessment(c, db, k, a),
+  rfas_treasury_init: (c, db, k, a) => treasuryInit(c, db, k, a),
+  rfas_treasury_spend: (c, db, k, a) => treasurySpend(c, db, k, a),
+  rfas_treasury_log: (c, db, k, a) => treasuryLog(db, a),
+  rfas_news_override: (c, db, k, a) => newsOverride(c, db, k, a),
+  rfas_archive_save: (c, db, k, a) => archiveSave(db, k, a),
+  rfas_archive_delete: (c, db, k, a) => archiveDelete(db, k, a),
+  rfas_comment_delete: (c, db, k, a) => commentDelete(db, k, a),
   rfas_media_update: (c, db, k, a) => mediaUpdate(c, db, k, a),
   rfas_media_delete: (c, db, k, a) => mediaDelete(db, k, a),
   rfas_country_add: (c, db, k, a) => countryAdd(c, db, k, a),
@@ -479,8 +679,10 @@ async function onRequestPost(ctx) {
 }
 /* Hanya /api/* yang masuk ke Worker (lihat run_worker_first di wrangler.jsonc); selain itu disajikan sebagai file statis. */
 export default {
+  async scheduled(event, env, ectx) { ectx.waitUntil(ensureSchema(env.DB).then(() => settleTreasury({ env, request: null }, env.DB))); },
   async fetch(request, env, ectx) {
     const path = new URL(request.url).pathname;
+    if (path.startsWith('/api/') || path.startsWith('/media/')) await ensureSchema(env.DB);
     try {
       if (path === '/api/media') return await mediaUpload({ request, env }, request, env);
       const mm = path.match(/^\/media\/([0-9a-f-]{36})$/);
