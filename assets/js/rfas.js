@@ -93,12 +93,12 @@
   function treasuryPanel() {
     const act = S.states.slice().sort((a, b) => a.name.localeCompare(b.name));
     return `<section class="adm-panel"><h3>Kas negara</h3>
-      <p class="hint">Kas awal diisi admin. Setiap pergantian tahun Requorion (Kamis 00.00 WIB) server menambah kas otomatis sebesar pendapatan <b>riil</b> negara. Pengurangan (mis. ekspansi) diisi admin dengan alasan; kas tidak boleh minus.</p>
+      <p class="hint">Kas awal diisi admin. Setiap pergantian tahun Requorion (Kamis 00.00 WIB) server menambah kas otomatis sebesar pendapatan <b>riil</b> negara. Pemasukan (transaksi, hadiah) dan pengurangan (mis. ekspansi) diisi admin dengan alasan; kas tidak boleh minus.</p>
       <form id="tf" class="adm-form" style="margin:.8rem 0"><div class="adm-grid">
         <label>Negara<select id="t-country">${act.map(s => `<option value="${e(s.id)}">${e(s.name)}</option>`).join('')}</select></label>
-        <label>Tindakan<select id="t-kind"><option value="init">Atur kas awal</option><option value="spend">Kurangi kas</option></select></label>
+        <label>Tindakan<select id="t-kind"><option value="init">Atur kas awal</option><option value="add">Tambah kas (transaksi, hadiah, dll.)</option><option value="spend">Kurangi kas</option></select></label>
         <label>Jumlah (Tael Emas)<input id="t-amt" inputmode="decimal" required></label>
-        <label>Alasan (wajib untuk pengurangan)<input id="t-note" maxlength="200"></label></div>
+        <label>Alasan (wajib untuk tambah/kurang)<input id="t-note" maxlength="200"></label></div>
         <div class="adm-row"><button class="adm-btn" type="submit">Jalankan</button></div></form>
       <div class="adm-scroll"><table class="adm-table"><thead><tr><th>Negara</th><th>Kas</th><th>Pendapatan riil / tahun</th><th>Ditambah s.d. tahun</th><th></th></tr></thead><tbody id="ttbl"></tbody></table></div><div id="tlog"></div></section>`;
   }
@@ -138,7 +138,7 @@
       <label>Tanggal perubahan<input id="i-date" type="text" maxlength="40" value="${e(todayWIB())}"></label>
       <label>Catatan<input id="i-note" type="text" maxlength="300" placeholder="Alasan perubahan"></label></div>
       <div class="adm-row"><button class="adm-btn" data-act="save-infl">Simpan</button><span class="hint">Pendapatan riil semua negara dihitung ulang otomatis dan langsung tampil di situs.</span></div>
-      ${hist.length ? `<h4>Riwayat inflasi</h4><ul class="log">${hist.map(x => `<li><time>${e(x.date)}</time><span>${x.on ? (x.mode === 'deflation' ? 'DEFLASI · ' : 'INFLASI · ') + num(x.rate) + '%' : 'OFF (tarif ' + num(x.rate) + '%)'}${x.note ? ' — ' + e(x.note) : ''}</span></li>`).join('')}</ul>` : ''}
+      ${hist.length ? `<h4>Riwayat inflasi</h4><ul class="log">${hist.map(x => `<li><time>${e(x.date)}</time><span>${x.on ? (x.mode === 'deflation' ? 'DEFLASI · ' : 'INFLASI · ') + num(x.rate) + '%' : 'OFF (tarif ' + num(x.rate) + '%)'} <button type="button" class="adm-btn ghost sm" data-act="h-del" data-id="${e(x.id)}">Hapus</button>${x.note ? ' — ' + e(x.note) : ''}</span></li>`).join('')}</ul>` : ''}
       </div></section>
       ${treasuryPanel()}
       <section class="adm-panel"><h3>Pendapatan nasional per negara</h3>
@@ -382,10 +382,11 @@
   }
   const actions = {
     logout: () => signOut(),
+    'h-del': b => { if (!confirm('Hapus riwayat ini? Tidak bisa dibatalkan.')) return; busy(b, async () => { await api('rfas_inflation_delete', { p_id: Number(b.dataset.id) }); await loadAll(); drawView(); toast('Riwayat dihapus.'); }); },
     'infl-on': b => { S.inflMode = b.dataset.v; document.querySelectorAll('[data-act="infl-on"]').forEach(x => x.classList.toggle('on', x.dataset.v === S.inflMode)); warnInfl(); },
     't-log': b => busy(b, async () => {
       const id = b.closest('tr').dataset.tid, rows = await api('rfas_treasury_log', { p_country: id }), nm = (S.reg.countries.find(c => c.id === id) || {}).name || id;
-      $('#tlog').innerHTML = `<h4>Riwayat kas: ${e(nm)}</h4><ul class="log">${rows.map(r => `<li><time>${e(new Date(r.at).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }))} WIB</time><span><b>${{ init: 'Kas awal', income: 'Pendapatan tahunan', spend: 'Pengurangan' }[r.kind]}</b> ${r.kind === 'spend' ? '−' : '+'}${num(r.amount)} → saldo ${num(r.balance_after)}${r.note ? ' — ' + e(r.note) : ''} <small class="muted">(${e(r.actor || '')})</small></span></li>`).join('') || '<li class="muted">Belum ada riwayat.</li>'}</ul>`;
+      $('#tlog').innerHTML = `<h4>Riwayat kas: ${e(nm)}</h4><ul class="log">${rows.map(r => `<li><time>${e(new Date(r.at).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }))} WIB</time><span><b>${{ init: 'Kas awal', income: r.year == null ? 'Pemasukan' : 'Pendapatan tahunan', spend: 'Pengurangan' }[r.kind]}</b> ${r.kind === 'spend' ? '−' : '+'}${num(r.amount)} → saldo ${num(r.balance_after)}${r.note ? ' — ' + e(r.note) : ''} <small class="muted">(${e(r.actor || '')})</small></span></li>`).join('') || '<li class="muted">Belum ada riwayat.</li>'}</ul>`;
     }),
     'save-infl': b => busy(b, async () => {
       const rate = Number($('#i-rate').value);
@@ -493,12 +494,12 @@
       S.busy = false; render();
     } else if (ev.target.id === 'tf') {
       const id = $('#t-country').value, kind = $('#t-kind').value, amt = parseAmount($('#t-amt').value), note = $('#t-note').value.trim();
-      if (!isFinite(amt) || amt < (kind === 'spend' ? 0.01 : 0)) return toast('Isi jumlah yang valid.', 'err');
-      if (kind === 'spend' && !note) return toast('Alasan wajib diisi untuk pengurangan kas.', 'err');
+      if (!isFinite(amt) || amt < (kind === 'init' ? 0 : 0.01)) return toast('Isi jumlah yang valid.', 'err');
+      if (kind !== 'init' && !note) return toast('Alasan wajib diisi.', 'err');
       busy(ev.target.querySelector('button[type=submit]'), async () => {
-        const r = await api(kind === 'init' ? 'rfas_treasury_init' : 'rfas_treasury_spend', kind === 'init' ? { p_country: id, p_amount: amt } : { p_country: id, p_amount: amt, p_note: note });
+        const r = await api('rfas_treasury_' + kind, kind === 'init' ? { p_country: id, p_amount: amt } : { p_country: id, p_amount: amt, p_note: note });
         const nm = (S.reg.countries.find(c => c.id === id) || {}).name || id;
-        await loadAll(); drawView(); toast(kind === 'init' ? 'Kas awal ' + nm + ' diatur: ' + num(r.balance) + ' Tael Emas.' : 'Kas ' + nm + ' dikurangi. Saldo: ' + num(r.balance) + ' Tael Emas.');
+        await loadAll(); drawView(); toast(kind === 'init' ? 'Kas awal ' + nm + ' diatur: ' + num(r.balance) + ' Tael Emas.' : 'Kas ' + nm + (kind === 'add' ? ' ditambah' : ' dikurangi') + '. Saldo: ' + num(r.balance) + ' Tael Emas.');
       });
     } else if (ev.target.id === 'cf') {
       const editing = !!S.cedit, pop = String($('#c-pop').value).replace(/[^0-9]/g, '');

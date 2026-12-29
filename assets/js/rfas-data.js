@@ -23,6 +23,8 @@ const Rfas = (() => {
     const rem = new Set(c.removed || []), ov = new Map((c.countries || []).map(x => [x.id, x])), seen = new Set(), out = [];
     for (const s of D.states) { if (rem.has(s.id)) continue; out.push(ov.has(s.id) ? Object.assign({}, ov.get(s.id)) : s); seen.add(s.id); }
     for (const x of c.countries || []) if (!seen.has(x.id)) out.push(Object.assign({}, x));
+    const ord = { alnitak: 1, alnilam: 2, mintaka: 3 };
+    out.sort((a, b) => (ord[a.div] || 9) - (ord[b.div] || 9)); // negara baru berada di akhir divisinya
     D.states = out;
     return D;
   }

@@ -276,7 +276,7 @@ async function economyCore(db) {
   return {
     currency: 'Tael Emas', updated: s.updated_label, baseIncome: s.base_income, provisionalBaseIncome: s.base_income,
     inflation: { on: !!s.infl_on, rate: s.infl_rate, mode: s.infl_mode },
-    inflationHistory: hist.map(h => ({ date: h.date_label, on: !!h.infl_on, rate: h.rate, mode: h.mode, note: h.note })),
+    inflationHistory: hist.map(h => ({ id: h.id, date: h.date_label, on: !!h.infl_on, rate: h.rate, mode: h.mode, note: h.note })),
     model: JSON.parse(s.model), assessments
   };
 }
@@ -422,6 +422,33 @@ async function adminLoad(ctx, db, k) {
   return { media, archive, treasury, overrides: await publicOverrides(db), comments: await commentsRecent(ctx, db),
     me: { admin_id: me.admin_id, name: me.display_name }, economy: await publicEconomy(ctx, db), news, audit: log,
     registry: { countries: reg.list.map(c => ({ id: c.id, name: c.name, leader: c.leader, pop: c.pop, race: c.race, div: c.div, status: c.status, fromBase: c.fromBase })), year: wk.year, perYear: reg.growth.perYear, baseYear: reg.growth.baseYear } };
+}
+
+async function treasuryAdd(ctx, db, k, a) {
+  const id = String(a.p_country ?? '').trim().toUpperCase(), amt = a.p_amount, note = String(a.p_note ?? '').trim();
+  if (typeof amt !== 'number' || !isFinite(amt) || amt < 0.01 || amt > 1e15) throw bad('INVALID_AMOUNT');
+  if (!note || note.length > 200) throw bad('NOTE_REQUIRED');
+  await settleTreasury(ctx, db);
+  const x = money(amt), now = Date.now();
+  const u = await db.prepare('UPDATE rfas_treasury SET balance = round(balance + ?, 2), updated_at = ? WHERE country_id = ? RETURNING balance').bind(x, now, id).first();
+  if (!u) throw new HttpErr(404, 'TREASURY_NOT_SET');
+  // year NULL = pemasukan manual (tidak bentrok dengan pendapatan tahunan)
+  await db.batch([
+    db.prepare("INSERT INTO rfas_treasury_log(at, country_id, kind, amount, balance_after, year, note, actor) VALUES(?,?,'income',?,?,NULL,?,?)").bind(now, id, x, u.balance, note, pretty(k)),
+    await audit(db, k, 'treasury_add', id, { amount: x, note })
+  ]);
+  return { balance: u.balance };
+}
+
+async function inflationDelete(db, k, a) {
+  const id = Number(a.p_id);
+  const h = await db.prepare('SELECT * FROM rfas_inflation_history WHERE id = ?').bind(id).first();
+  if (!h) throw new HttpErr(404, 'NOT_FOUND');
+  await db.batch([
+    db.prepare('DELETE FROM rfas_inflation_history WHERE id = ?').bind(id),
+    await audit(db, k, 'inflation_delete', null, { date: h.date_label, rate: h.rate, mode: h.mode, note: h.note })
+  ]);
+  return null;
 }
 
 async function setInflation(db, k, a) {
@@ -639,6 +666,8 @@ const ADMIN = {
   rfas_treasury_init: (c, db, k, a) => treasuryInit(c, db, k, a),
   rfas_treasury_spend: (c, db, k, a) => treasurySpend(c, db, k, a),
   rfas_treasury_log: (c, db, k, a) => treasuryLog(db, a),
+  rfas_treasury_add: (c, db, k, a) => treasuryAdd(c, db, k, a),
+  rfas_inflation_delete: (c, db, k, a) => inflationDelete(db, k, a),
   rfas_news_override: (c, db, k, a) => newsOverride(c, db, k, a),
   rfas_archive_save: (c, db, k, a) => archiveSave(db, k, a),
   rfas_archive_delete: (c, db, k, a) => archiveDelete(db, k, a),
