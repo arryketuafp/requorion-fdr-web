@@ -1,0 +1,133 @@
+/* RFAS — dashboard admin. Dipakai bersama style.css (variabel warna) dan cyber.css (panel kaca). */
+body.adm { background: var(--bg); color: var(--silver); font: 400 15px/1.55 Inter, system-ui, sans-serif; }
+.adm * { box-sizing: border-box; }
+.adm a { color: inherit; text-decoration: none; }
+.adm button { font: inherit; cursor: pointer; }
+.adm :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.adm h1, .adm h2, .adm h3 { font-family: Cinzel, serif; font-weight: 600; letter-spacing: .05em; margin: 0; }
+.mono { font-family: var(--mono); }
+.muted { color: #8FA3BF; }
+
+/* panel kaca khusus admin */
+.adm-panel, .adm-stat, .adm-login {
+  --br: var(--g-line-hi);
+  position: relative; background-color: var(--g-bg);
+  background-image:
+    radial-gradient(260px circle at var(--mx, -999px) var(--my, -999px), rgba(120, 180, 255, .13), transparent 70%),
+    linear-gradient(var(--br), var(--br)), linear-gradient(var(--br), var(--br)), linear-gradient(var(--br), var(--br)), linear-gradient(var(--br), var(--br)),
+    linear-gradient(var(--br), var(--br)), linear-gradient(var(--br), var(--br)), linear-gradient(var(--br), var(--br)), linear-gradient(var(--br), var(--br));
+  background-repeat: no-repeat;
+  background-position: 0 0, 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%;
+  background-size: 100% 100%, 14px 1px, 1px 14px, 14px 1px, 1px 14px, 14px 1px, 1px 14px, 14px 1px, 1px 14px;
+  -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur);
+  border: 1px solid var(--g-line); border-radius: 2px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07), 0 10px 32px rgba(0, 0, 0, .3);
+}
+.adm-panel { padding: 1.25rem 1.4rem; margin-bottom: 1.25rem; }
+.adm-panel h3 { font-size: 1.05rem; margin-bottom: .9rem; color: var(--gold); }
+.adm-panel h4 { margin: 1.1rem 0 .5rem; font-weight: 500; }
+
+/* login */
+.adm-wrap { min-height: 100vh; display: grid; place-items: center; padding: 1.5rem; position: relative; isolation: isolate; overflow: hidden; }
+.adm-login { width: min(420px, 100%); padding: 2.2rem 2rem 1.8rem; display: grid; gap: 1rem; text-align: center; }
+.adm-login img { width: 64px; margin: 0 auto; }
+.adm-login h1 { color: var(--gold); font-size: 1.35rem; letter-spacing: .2em; }
+.adm-login form { display: grid; gap: .9rem; text-align: left; }
+.adm-login label, .adm-form label { display: grid; gap: .3rem; font-size: .8rem; color: #8FA3BF; font-family: var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.adm input, .adm select, .adm textarea { background: rgba(7, 17, 31, .75); color: var(--silver); border: 1px solid var(--g-line); border-radius: 2px; padding: .6rem .7rem; font: inherit; font-size: .92rem; width: 100%; text-transform: none; letter-spacing: 0; }
+.adm textarea { min-height: 150px; resize: vertical; line-height: 1.55; }
+.adm input:focus, .adm select:focus, .adm textarea:focus { border-color: var(--gold); outline: none; }
+.err { color: #E0614F; font-size: .85rem; margin: 0; }
+.adm-btn { background: var(--gold); color: #07111F; border: 0; border-radius: 2px; padding: .6rem 1.1rem; font-weight: 500; }
+.adm-btn:hover { filter: brightness(1.1); }
+.adm-btn:disabled { opacity: .5; cursor: wait; }
+.adm-btn.ghost { background: transparent; color: var(--gold); border: 1px solid var(--g-line-hi); }
+.adm-btn.danger { background: transparent; color: #E0614F; border: 1px solid rgba(224, 97, 79, .55); }
+.adm-btn.sm { padding: .3rem .65rem; font-size: .8rem; }
+
+/* kerangka */
+.adm-shell { display: grid; grid-template-columns: 250px 1fr; min-height: 100vh; }
+.adm-side { position: sticky; top: 0; height: 100vh; padding: 1.3rem 1rem; display: flex; flex-direction: column; gap: 1.4rem; background: rgba(8, 18, 36, .72);
+            -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur); border-right: 1px solid var(--g-line); }
+.adm-brand { display: flex; gap: .7rem; align-items: center; }
+.adm-brand img { width: 34px; }
+.adm-brand b { display: block; font: 600 1.15rem Cinzel, serif; color: var(--gold); letter-spacing: .12em; }
+.adm-brand span { font-size: .7rem; color: #8FA3BF; line-height: 1.3; display: block; }
+.adm-nav { display: grid; gap: .3rem; }
+.adm-nav button { text-align: left; background: transparent; border: 0; color: #8FA3BF; padding: .65rem .8rem; border-radius: 2px; }
+.adm-nav button.on { color: var(--silver); background: rgba(74, 131, 197, .16); box-shadow: inset 3px 0 0 var(--gold); }
+.adm-nav button:hover { color: var(--silver); }
+.adm-who { margin-top: auto; display: grid; gap: .6rem; font-size: .85rem; }
+.adm-who strong { display: block; font-weight: 500; overflow-wrap: anywhere; }
+.adm-who small { color: var(--gold); font-family: var(--mono); }
+.adm-main { padding: 1.8rem clamp(1rem, 3vw, 2.5rem) 4rem; min-width: 0; }
+.adm-top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.4rem; }
+.adm-top h2 { font-size: 1.5rem; }
+.adm-tabs { display: flex; gap: .35rem; flex-wrap: wrap; margin-bottom: 1.2rem; }
+.adm-tabs button { background: transparent; border: 1px solid var(--g-line); color: #8FA3BF; padding: .45rem .9rem; border-radius: 2px; font-size: .88rem; }
+.adm-tabs button.on { background: rgba(198, 164, 92, .15); color: var(--gold); border-color: var(--g-line-hi); }
+
+/* kartu ringkasan */
+.adm-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+.adm-stat { padding: 1rem 1.15rem; }
+.adm-stat small { display: block; font: .68rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #8FA3BF; }
+.adm-stat b { display: block; font: 600 1.7rem Cinzel, serif; color: var(--silver); margin: .15rem 0; }
+.adm-stat em { font-style: normal; font-size: .75rem; color: var(--gold); }
+
+/* form & tabel */
+.adm-form { display: grid; gap: .9rem; }
+.adm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .9rem; }
+.adm-row { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--g-line-hi); border-radius: 2px; overflow: hidden; }
+.seg button { background: transparent; border: 0; color: #8FA3BF; padding: .5rem 1.2rem; }
+.seg button.on { background: var(--gold); color: #07111F; font-weight: 500; }
+.adm-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.adm-table th { text-align: left; font: .68rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #8FA3BF; padding: .5rem .6rem; border-bottom: 1px solid var(--g-line); white-space: nowrap; }
+.adm-table td { padding: .5rem .6rem; border-top: 1px solid rgba(198, 164, 92, .12); vertical-align: middle; }
+.adm-table td select { padding: .35rem .4rem; }
+.adm-table input[type=number] { width: 96px; }
+.adm-scroll { overflow-x: auto; }
+.pill { display: inline-block; padding: .08rem .55rem; border-radius: 10px; font-size: .72rem; border: 1px solid var(--g-line); }
+.pill.pub { color: #2FBF71; border-color: rgba(47, 191, 113, .5); }
+.pill.draft { color: #E6C229; border-color: rgba(230, 194, 41, .5); }
+.pill.star { color: var(--gold); border-color: var(--g-line-hi); }
+.log { list-style: none; margin: 0; padding: 0; font-size: .86rem; }
+.log li { display: grid; grid-template-columns: 11.5rem 1fr; gap: 1rem; padding: .5rem 0; border-top: 1px solid rgba(198, 164, 92, .12); }
+.log li:first-child { border-top: 0; }
+.log time { color: #8FA3BF; }
+.hint { font-size: .8rem; color: #8FA3BF; margin: 0; }
+.prev { font-family: var(--mono); font-size: .8rem; color: var(--gold); white-space: nowrap; }
+
+#toast { position: fixed; bottom: 1.2rem; left: 50%; transform: translateX(-50%); z-index: 10000; pointer-events: none; }
+#toast div { background: rgba(10, 22, 42, .95); border: 1px solid var(--g-line-hi); padding: .65rem 1.1rem; border-radius: 2px; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
+#toast div.err { border-color: #E0614F; color: #F2A99E; }
+
+@media (max-width: 860px) {
+  .adm-shell { grid-template-columns: 1fr; }
+  .adm-side { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--g-line); gap: 1rem; }
+  .adm-nav { grid-auto-flow: column; grid-auto-columns: 1fr; overflow-x: auto; }
+  .adm-who { margin-top: 0; grid-template-columns: 1fr auto; align-items: center; }
+  .log li { grid-template-columns: 1fr; gap: .1rem; }
+}
+
+/* foto */
+.dz { border: 1px dashed var(--g-line-hi); padding: 1.4rem; text-align: center; color: #8FA3BF; transition: background .25s, border-color .25s; }
+.dz.over { background: rgba(198, 164, 92, .1); border-color: var(--gold); }
+.mq { display: grid; grid-template-columns: 56px 1fr 11rem auto; gap: .7rem; align-items: center; padding: .45rem 0; border-top: 1px solid rgba(198, 164, 92, .12); }
+.mq img { width: 56px; height: 42px; object-fit: cover; }
+.mq-s { font-size: .8rem; color: #8FA3BF; } .mq-s.ok { color: #2FBF71; } .mq-s.gagal { color: #E0614F; } .mq-s.jalan { color: var(--gold); }
+.mgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem; }
+.mc { margin: 0; border: 1px solid var(--g-line); background: rgba(7, 17, 31, .5); }
+.mc img { display: block; width: 100%; height: 140px; object-fit: cover; }
+.mc figcaption { padding: .6rem .7rem .75rem; }
+.mc b { display: block; font-weight: 500; overflow-wrap: anywhere; } .mc small { display: block; color: #8FA3BF; font-size: .72rem; margin-top: .15rem; }
+@media (max-width: 700px) { .mq { grid-template-columns: 56px 1fr; } .mq-s { grid-column: 2; } }
+
+/* Selengkapnya + judul kolom menempel saat digulir */
+.adm-table tbody.clip tr:nth-child(n+6) { display: none; }
+.adm-more { display: flex; justify-content: center; margin-top: .7rem; }
+.adm-more button[hidden] { display: none; }
+.adm-scroll.tall { max-height: 75vh; overflow: auto; }
+.adm-scroll.tall thead th { position: sticky; top: 0; z-index: 2; background: #0B172C; color: var(--gold); box-shadow: inset 0 -1px 0 var(--g-line-hi); border-bottom: 0; }
+.adm-scroll.tall td:first-child, .adm-scroll.tall th:first-child { position: sticky; left: 0; min-width: 130px; background: #0B172C; }
+.adm-scroll.tall td:first-child { z-index: 1; }
+.adm-scroll.tall thead th:first-child { z-index: 3; }
