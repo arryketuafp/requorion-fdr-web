@@ -368,7 +368,10 @@ async function satStatus(ctx, db) {
   const hist = [];
   for (let i = first; i < w.idx; i++) hist.push(mk(i));
   const states = (await activeIds(ctx, db)).size;
-  return { now: mk(w.idx), prev: w.idx > 0 ? mk(w.idx - 1) : null, history: hist, states };
+  const names = new Map((await registry(ctx, db)).list.map(s => [s.id, s.name]));
+  const notes = (await db.prepare('SELECT n.country_id, n.text, v.choice FROM rfas_vote_notes n JOIN rfas_votes v ON v.week = n.week AND v.country_id = n.country_id WHERE n.week = ? ORDER BY n.at DESC').bind(w.idx).all()).results;
+  const comments = notes.map(r => ({ id: r.country_id, week: w.idx, country: names.get(r.country_id) || r.country_id, satisfied: !!r.choice, text: r.text }));
+  return { comments, now: mk(w.idx), prev: w.idx > 0 ? mk(w.idx - 1) : null, history: hist, states };
 }
 
 async function satVote(ctx, db, a) {
@@ -377,6 +380,7 @@ async function satVote(ctx, db, a) {
   if (choice === null) throw bad('INVALID_CHOICE');
   const st = (await registry(ctx, db)).list.find(s => s.id === id && s.status === 'active');
   if (!st) throw bad('INVALID_COUNTRY');
+  const comment = str(String(a.comment ?? '').replace(/\s+/g, ' ').trim(), 50);
   const ip = await ipHash(ctx.request), now = Date.now();
   await db.prepare('DELETE FROM rfas_ratelimit WHERE at < ?').bind(now - 2 * 3600e3).run();
   const n = await db.prepare("SELECT COUNT(*) n FROM rfas_ratelimit WHERE kind = 'vote' AND ip_hash = ? AND at > ?").bind(ip, now - 3600e3).first();
@@ -385,6 +389,7 @@ async function satVote(ctx, db, a) {
   const w = await weekInfo(ctx);
   const r = await db.prepare('INSERT OR IGNORE INTO rfas_votes(week, country_id, choice, at) VALUES(?,?,?,?)').bind(w.idx, id, choice, now).run();
   if (!r.meta.changes) throw new HttpErr(409, 'ALREADY_VOTED');
+  if (comment) await db.prepare('INSERT OR REPLACE INTO rfas_vote_notes(week, country_id, text, at) VALUES(?,?,?,?)').bind(w.idx, id, comment, now).run();
   return { ok: true, country: st.name, year: w.year, end: w.end };
 }
 
@@ -631,6 +636,14 @@ async function commentAdd(ctx, db, a) {
   const c = await db.prepare('SELECT COUNT(*) n FROM rfas_comments WHERE news_key = ?').bind(key).first();
   return { ok: true, count: c.n, left: 10 - today.n - 1 };
 }
+async function satNoteDelete(db, k, a) {
+  const week = Number(a.p_week), id = String(a.p_id ?? '');
+  const cur = Number.isInteger(week) ? await db.prepare('SELECT text FROM rfas_vote_notes WHERE week = ? AND country_id = ?').bind(week, id).first() : null;
+  if (!cur) throw new HttpErr(404, 'COMMENT_NOT_FOUND');
+  await db.batch([db.prepare('DELETE FROM rfas_vote_notes WHERE week = ? AND country_id = ?').bind(week, id), await audit(db, k, 'sat_comment_delete', id, { text: cur.text })]);
+  return null;
+}
+
 async function commentDelete(db, k, a) {
   const id = Number(a.p_id);
   const cur = Number.isInteger(id) ? await db.prepare('SELECT country_id, text FROM rfas_comments WHERE id = ?').bind(id).first() : null;
@@ -672,6 +685,7 @@ const ADMIN = {
   rfas_archive_save: (c, db, k, a) => archiveSave(db, k, a),
   rfas_archive_delete: (c, db, k, a) => archiveDelete(db, k, a),
   rfas_comment_delete: (c, db, k, a) => commentDelete(db, k, a),
+  rfas_satnote_delete: (c, db, k, a) => satNoteDelete(db, k, a),
   rfas_media_update: (c, db, k, a) => mediaUpdate(c, db, k, a),
   rfas_media_delete: (c, db, k, a) => mediaDelete(db, k, a),
   rfas_country_add: (c, db, k, a) => countryAdd(c, db, k, a),

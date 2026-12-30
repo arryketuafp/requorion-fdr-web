@@ -85,7 +85,7 @@
   }
   function drawView() {
     const v = $('#view'); if (!v) return;
-    if (S.view === 'eco') { v.innerHTML = ecoView(); drawAssess(); drawTreasury(); warnInfl(); } else if (S.view === 'news') { v.innerHTML = newsView(); drawNewsList(); } else if (S.view === 'country') { v.innerHTML = countryView(); drawCountryList(); fillCountryForm(); } else { v.innerHTML = photoView(); drawQueue(); drawLibrary(); syncKind(); }
+    if (S.view === 'eco') { v.innerHTML = ecoView(); drawAssess(); drawTreasury(); warnInfl(); drawSatNotes(); } else if (S.view === 'news') { v.innerHTML = newsView(); drawNewsList(); } else if (S.view === 'country') { v.innerHTML = countryView(); drawCountryList(); fillCountryForm(); } else { v.innerHTML = photoView(); drawQueue(); drawLibrary(); syncKind(); }
     if (window.fxScan) fxScan();
   }
 
@@ -158,7 +158,15 @@
       <p class="hint" style="margin-bottom:.8rem">Pendapatan rata-rata negara <b>${num(E.baseIncome)} Tael Emas</b> per tahun. Lima tingkat faktor (Sangat baik sampai Sangat buruk) menggeser angka itu, total dibatasi −90% sampai +90%. Pendapatan riil = nominal dibagi tingkat harga (inflasi) atau dibagi faktor deflasi.</p>
       <div class="adm-row" style="margin-bottom:.8rem"><input data-flt="fA.q" placeholder="Cari nama atau ID…" value="${e(S.fA.q)}" style="max-width:260px">
       <select data-flt="fA.d" style="max-width:180px"><option value="">Semua divisi</option>${['alnitak', 'alnilam', 'mintaka'].map(d => `<option value="${d}"${S.fA.d === d ? ' selected' : ''}>${d.toUpperCase()}</option>`).join('')}</select></div>
-      <div class="adm-scroll tall" data-lenis-prevent><table class="adm-table"><thead><tr><th>Negara</th>${IND.map(k => `<th>${e(INDN[k])}</th>`).join('')}<th>Catatan</th><th>Hasil</th><th></th></tr></thead><tbody id="tbl"></tbody></table></div>${moreBtn('eco')}</section>`;
+      <div class="adm-scroll tall" data-lenis-prevent><table class="adm-table"><thead><tr><th>Negara</th>${IND.map(k => `<th>${e(INDN[k])}</th>`).join('')}<th>Catatan</th><th>Hasil</th><th></th></tr></thead><tbody id="tbl"></tbody></table></div>${moreBtn('eco')}</section>
+      <section class="adm-panel"><h3>Komentar Indeks Kepuasan (minggu ini)</h3><div id="satc"></div></section>`;
+  }
+  async function drawSatNotes() {
+    const r = await Rfas.rpc('rfas_sat_status', {}, 5000).catch(() => null), box = $('#satc'); if (!box) return;
+    const list = (r && r.comments) || [];
+    box.innerHTML = !r ? '<p class="muted">Komentar belum bisa dimuat.</p>' : !list.length ? '<p class="muted">Belum ada komentar minggu ini.</p>' :
+      `<div class="adm-scroll"><table class="adm-table"><thead><tr><th>Negara</th><th>Suara</th><th>Komentar</th><th></th></tr></thead><tbody id="stbl">${list.map(c => `<tr><td>${e(c.country)}</td><td>${c.satisfied ? 'Puas' : 'Tidak puas'}</td><td>${e(c.text)}</td><td><button type="button" class="adm-btn ghost sm" data-act="sc-del" data-id="${e(c.id)}" data-week="${c.week}">Hapus</button></td></tr>`).join('')}</tbody></table></div>${moreBtn('sat')}`;
+    clip('sat', $('#stbl'));
   }
   function drawAssess() {
     const tb = $('#tbl'); if (!tb) return;
@@ -398,7 +406,7 @@
   const actions = {
     logout: () => signOut(),
     more: b => {
-      const k = b.dataset.k, tb = $({ kas: '#ttbl', eco: '#tbl', country: '#ctbl' }[k]);
+      const k = b.dataset.k, tb = $({ kas: '#ttbl', sat: '#stbl', eco: '#tbl', country: '#ctbl' }[k]);
       S.more[k] = !S.more[k]; clip(k, tb);
       if (!S.more[k]) { const box = tb.closest('.adm-scroll'); box.scrollTop = 0; box.closest('section').scrollIntoView({ block: 'start' }); }
     },
@@ -459,6 +467,7 @@
     'sn-unhot': b => busy(b, async () => { const k = b.closest('tr').dataset.sk; await api('rfas_news_override', { p_key: k, p_hidden: false, p_unhot: true }); await loadAll(); drawNewsList(); toast('Hotline dilepas dari pita berita kilat.'); }),
     'sn-restore': b => busy(b, async () => { const k = b.closest('tr').dataset.sk; await api('rfas_news_override', { p_key: k, p_hidden: false, p_unhot: false }); await loadAll(); drawNewsList(); toast('Dipulihkan.'); }),
     'ar-del': b => busy(b, async () => { const a = S.archive.find(x => x.id === b.closest('tr').dataset.aid); if (!confirm('Hapus dokumen arsip "' + a.title_id + '" secara permanen?')) return; await api('rfas_archive_delete', { p_id: a.id }); await loadAll(); drawNewsList(); toast('Dokumen arsip dihapus.'); }),
+    'sc-del': b => { if (!confirm('Hapus komentar ini? Suaranya tetap dihitung.')) return; busy(b, async () => { await api('rfas_satnote_delete', { p_week: Number(b.dataset.week), p_id: b.dataset.id }); await drawSatNotes(); toast('Komentar dihapus.'); }); },
     'cm-del': b => busy(b, async () => { await api('rfas_comment_delete', { p_id: Number(b.closest('tr').dataset.cid2) }); await loadAll(); drawNewsList(); toast('Komentar dihapus.'); }),
     'ed-lang': b => { const id = b.dataset.v === 'id'; $('#ed-id').hidden = !id; $('#ed-en').hidden = id; b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); },
     'news-hot': b => busy(b, async () => {
