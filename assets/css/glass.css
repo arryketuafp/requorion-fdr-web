@@ -39,9 +39,13 @@ input,select,textarea{border-radius:14px!important;background-color:rgba(7,11,30
 #market table{width:100%;border-collapse:collapse;text-align:left}#market td{padding:.45rem .2rem;border-bottom:1px solid var(--edge)}#market td+td{text-align:right}
 #market svg{width:100%;height:90px}.up{color:#6fe0a8}.down{color:#ff8a8a}
 /* gambar kekaisaran + taman satu lembaran */
-#rumah>section{width:auto;margin:0;padding:0}#rumah>section+section{margin-top:28px}
+#rumah>section{width:auto;margin:0;padding:0}#rumah{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;align-items:start}
+@media(min-width:800px){#rumah{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#rumah .kiri{display:grid;gap:28px;min-width:0}#rumah .kiri section{width:auto;margin:0;padding:0}
+#rumah .palace{margin:0}#rumah .palace img{width:100%;height:auto;-webkit-mask-image:none;mask-image:none}
+#rumah .car figure{flex:0 0 100%}#rumah .car img{width:100%;max-width:100%;height:clamp(240px,42vw,480px)}
 /* kalender setahun tampil penuh */
-#duo{grid-template-columns:1fr}
+@media(min-width:800px){#duo{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}}
 .yr{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:1.2rem 0;text-align:center}
 .yr>div{background:var(--gl-in);border:1px solid var(--edge);border-radius:16px;padding:10px}.yr>div.on{border-color:var(--gold)}
 .yr span{display:inline-block;width:2rem;line-height:2rem;border-radius:50%;font-size:.85rem}.yr span.now{background:var(--gold);color:#0b1020}.yr span.ev{box-shadow:inset 0 0 0 1px var(--gold)}
