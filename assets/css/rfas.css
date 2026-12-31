@@ -131,3 +131,5 @@ body.adm { background: var(--bg); color: var(--silver); font: 400 15px/1.55 Inte
 .adm-scroll.tall td:first-child, .adm-scroll.tall th:first-child { position: sticky; left: 0; min-width: 130px; background: #0B172C; }
 .adm-scroll.tall td:first-child { z-index: 1; }
 .adm-scroll.tall thead th:first-child { z-index: 3; }
+/* tema kaca dashboard */
+.adm-panel,.adm-side{background:linear-gradient(145deg,rgba(255,255,255,.09),rgba(255,255,255,.02));backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-color:rgba(255,255,255,.14);border-radius:18px}
