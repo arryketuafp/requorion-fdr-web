@@ -85,7 +85,7 @@
   }
   function drawView() {
     const v = $('#view'); if (!v) return;
-    if (S.view === 'eco') { v.innerHTML = ecoView(); drawAssess(); drawTreasury(); warnInfl(); drawSatNotes(); drawMarket(); } else if (S.view === 'news') { v.innerHTML = newsView(); drawNewsList(); } else if (S.view === 'country') { v.innerHTML = countryView(); drawCountryList(); fillCountryForm(); } else { v.innerHTML = photoView(); drawQueue(); drawLibrary(); syncKind(); }
+    if (S.view === 'eco') { v.innerHTML = ecoView(); drawAssess(); drawTreasury(); warnInfl(); drawSatNotes(); drawMarket(); drawLoan(); } else if (S.view === 'news') { v.innerHTML = newsView(); drawNewsList(); } else if (S.view === 'country') { v.innerHTML = countryView(); drawCountryList(); fillCountryForm(); } else { v.innerHTML = photoView(); drawQueue(); drawLibrary(); syncKind(); }
     if (window.fxScan) fxScan();
   }
 
@@ -160,6 +160,7 @@
       <select data-flt="fA.d" style="max-width:180px"><option value="">Semua divisi</option>${['alnitak', 'alnilam', 'mintaka'].map(d => `<option value="${d}"${S.fA.d === d ? ' selected' : ''}>${d.toUpperCase()}</option>`).join('')}</select></div>
       <div class="adm-scroll tall" data-lenis-prevent><table class="adm-table"><thead><tr><th>Negara</th>${IND.map(k => `<th>${e(INDN[k])}</th>`).join('')}<th>Catatan</th><th>Hasil</th><th></th></tr></thead><tbody id="tbl"></tbody></table></div>${moreBtn('eco')}</section>
       <section class="adm-panel"><h3>IHSR dan Tael (bulanan)</h3><div id="mk"></div></section>
+      <section class="adm-panel"><h3>Dana Pinjaman Federasi</h3><div id="ln"></div></section>
       <section class="adm-panel"><h3>Komentar Indeks Kepuasan (minggu ini)</h3><div id="satc"></div></section>`;
   }
   async function drawMarket() {
@@ -180,6 +181,21 @@
     busy(b, async () => {
       const d = await api('rfas_market_save', a);
       $('#mk-out').textContent = `${publish ? 'Diterbitkan' : 'Pratinjau'}: IHSR ${d.index} (${d.change.toFixed(2)}%), Tael ${d.tael.total.toFixed(2)}%${d.review ? ' — ada nilai di luar batas, perlu persetujuan' : ''}`;
+    });
+  }
+  function drawLoan() {
+    const box = $('#ln'); if (!box) return;
+    const inp = (id, t) => `<label>${t}<input id="ln-${id}" type="number" min="0"></label>`;
+    box.innerHTML = `<div class="adm-row"><label>ID negara<input id="ln-country" placeholder="RQ-XXX-0000"></label>${inp('principal', 'Jumlah (TE)')}${inp('tenor', 'Tenor (tahun RP)')}</div>
+      <p class="muted">Skor 0–100</p><div class="adm-row">${inp('income', 'Pendapatan')}${inp('stability', 'Stabilitas')}${inp('history', 'Riwayat bayar')}${inp('industry', 'Industri')}${inp('fiscal', 'Fiskal')}</div>
+      <label>Alasan<input id="ln-reason"></label><div class="adm-row"><button type="button" class="adm-btn ghost" data-act="ln-prev">Pratinjau</button><button type="button" class="adm-btn" data-act="ln-pub">Cairkan</button></div><p id="ln-out" role="status"></p>`;
+  }
+  function sendLoan(b, publish) {
+    const a = { publish };
+    ['country', 'principal', 'tenor', 'income', 'stability', 'history', 'industry', 'fiscal', 'reason'].forEach(k => { a[k] = $('#ln-' + k).value; });
+    busy(b, async () => {
+      const d = await api('rfas_loan_save', a);
+      $('#ln-out').textContent = `${publish ? 'Dicairkan' : 'Pratinjau'}: skor ${d.score.toFixed(1)} (${d.rating}), bunga ${d.rate}%, cicilan ${d.annual}/tahun, total ${d.total}, batas ${d.max}${d.allowed ? '' : ' — melebihi batas'}`;
     });
   }
   async function drawSatNotes() {
@@ -488,6 +504,7 @@
     'sn-unhot': b => busy(b, async () => { const k = b.closest('tr').dataset.sk; await api('rfas_news_override', { p_key: k, p_hidden: false, p_unhot: true }); await loadAll(); drawNewsList(); toast('Hotline dilepas dari pita berita kilat.'); }),
     'sn-restore': b => busy(b, async () => { const k = b.closest('tr').dataset.sk; await api('rfas_news_override', { p_key: k, p_hidden: false, p_unhot: false }); await loadAll(); drawNewsList(); toast('Dipulihkan.'); }),
     'ar-del': b => busy(b, async () => { const a = S.archive.find(x => x.id === b.closest('tr').dataset.aid); if (!confirm('Hapus dokumen arsip "' + a.title_id + '" secara permanen?')) return; await api('rfas_archive_delete', { p_id: a.id }); await loadAll(); drawNewsList(); toast('Dokumen arsip dihapus.'); }),
+    'ln-prev': b => sendLoan(b, false), 'ln-pub': b => { if (confirm('Cairkan pinjaman ini ke kas negara?')) sendLoan(b, true); },
     'mk-prev': b => sendMarket(b, false), 'mk-pub': b => { if (confirm('Terbitkan data pasar periode ini?')) sendMarket(b, true); },
     'sc-del': b => { if (!confirm('Hapus komentar ini? Suaranya tetap dihitung.')) return; busy(b, async () => { await api('rfas_satnote_delete', { p_week: Number(b.dataset.week), p_id: b.dataset.id }); await drawSatNotes(); toast('Komentar dihapus.'); }); },
     'cm-del': b => busy(b, async () => { await api('rfas_comment_delete', { p_id: Number(b.closest('tr').dataset.cid2) }); await loadAll(); drawNewsList(); toast('Komentar dihapus.'); }),

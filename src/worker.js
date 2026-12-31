@@ -284,7 +284,61 @@ async function economyCore(db) {
 
 /* Kas negara: tiap pergantian tahun Requorion (Kamis 00.00 WIB) server menambah kas sebesar pendapatan RIIL negara.
    Berjalan lewat Cron Trigger; juga "menyusul" saat ada yang membuka data (aman diulang: satu tahun hanya dikreditkan sekali). */
-async function settleTreasury(ctx, db) {
+async function settleTreasury(ctx, db) { const n = await settleIncome(ctx, db); await settleLoans(db); return n; }
+
+/* cicilan: satu pinjaman + satu tahun RP hanya sekali (kolom last_year); kas tidak minus */
+async function settleLoans(db) {
+  const list = (await db.prepare("SELECT l.*, t.last_year AS upto FROM rfas_loans l JOIN rfas_treasury t ON t.country_id = l.country_id WHERE l.status <> 'Repaid' AND l.last_year < t.last_year").all()).results;
+  for (const l of list) {
+    let { last_year: y, arrears, outstanding, status } = l;
+    while (y < l.upto && outstanding > 0) {
+      const cash = (await db.prepare('SELECT balance FROM rfas_treasury WHERE country_id = ?').bind(l.country_id).first()).balance;
+      const p = Engine.pay({ annual: l.annual, arrears, outstanding, status, paidYears: [] }, y + 1, cash);
+      const guard = 'EXISTS(SELECT 1 FROM rfas_loans WHERE id = ? AND last_year = ?)';
+      await db.batch([
+        db.prepare('UPDATE rfas_treasury SET balance = round(balance - ?, 2) WHERE country_id = ? AND ' + guard).bind(p.paid, l.country_id, l.id, y),
+        db.prepare("INSERT INTO rfas_treasury_log(at, country_id, kind, amount, balance_after, year, note, actor) SELECT ?, country_id, 'spend', ?, balance, ?, ?, 'server' FROM rfas_treasury WHERE country_id = ? AND " + guard).bind(Date.now(), p.paid, y + 1, 'Cicilan pinjaman Federasi', l.country_id, l.id, y),
+        db.prepare('UPDATE rfas_loans SET outstanding = ?, arrears = ?, status = ?, last_year = ? WHERE id = ? AND last_year = ?').bind(p.loan.outstanding, p.loan.arrears, p.loan.status, y + 1, l.id, y)
+      ]);
+      ({ arrears, outstanding, status } = p.loan); y++;
+    }
+  }
+}
+
+async function loanList(ctx, db) {
+  await settleTreasury(ctx, db);
+  const names = new Map((await registry(ctx, db)).list.map(s => [s.id, s.name]));
+  return (await db.prepare('SELECT country_id, principal, rate, tenor, rating, annual, outstanding, arrears, status FROM rfas_loans ORDER BY id DESC LIMIT 100').all()).results
+    .map(({ country_id, ...r }) => ({ country: names.get(country_id) || country_id, ...r }));
+}
+
+async function loanSave(ctx, db, k, a) {
+  await settleTreasury(ctx, db);
+  const id = String(a.country ?? '').trim().toUpperCase(), P = money(Number(a.principal)), n = Number(a.tenor), reason = str(String(a.reason ?? '').trim(), 200);
+  if (!(await activeIds(ctx, db)).has(id)) throw bad('INVALID_COUNTRY');
+  if (!(P > 0 && P <= 1e15) || !Number.isInteger(n) || n < 1 || n > 10) throw bad('LOAN_INVALID');
+  const parts = {};
+  for (const key of ['income', 'stability', 'history', 'industry', 'fiscal']) { const v = Number(a[key] === '' ? NaN : a[key]); if (!(v >= 0 && v <= 100)) throw bad('SCORE_INVALID'); parts[key] = v; }
+  const c = Engine.credit(parts);
+  if (c.rate === null) throw bad('NOT_ELIGIBLE');
+  if (!(await db.prepare('SELECT 1 x FROM rfas_treasury WHERE country_id = ?').bind(id).first())) throw bad('TREASURY_NOT_INIT');
+  if (await db.prepare("SELECT 1 x FROM rfas_loans WHERE country_id = ? AND status <> 'Repaid'").bind(id).first()) throw new HttpErr(409, 'LOAN_ACTIVE');
+  const E = await economyCore(db), income = money(Econ.calc(E, E.assessments[id]).real), q = Engine.loan(P, c.rate, n, income);
+  const out = { score: c.score, rating: c.rating, rate: c.rate, annual: q.annual, total: q.total, max: money(.4 * income / (1 / n + c.rate / 100)), allowed: q.allowed };
+  if (!a.publish) return out;
+  if (!q.allowed) throw bad('OVER_LIMIT');
+  if (!reason) throw bad('REASON_REQUIRED');
+  const year = (await weekInfo(ctx)).year, now = Date.now();
+  await db.batch([
+    db.prepare("INSERT INTO rfas_loans(country_id, principal, rate, tenor, rating, annual, outstanding, arrears, status, last_year, at) VALUES(?,?,?,?,?,?,?,0,'Active',?,?)").bind(id, P, c.rate, n, c.rating, q.annual, q.total, year, now),
+    db.prepare('UPDATE rfas_treasury SET balance = round(balance + ?, 2), updated_at = ? WHERE country_id = ?').bind(P, now, id),
+    db.prepare("INSERT INTO rfas_treasury_log(at, country_id, kind, amount, balance_after, year, note, actor) SELECT ?, country_id, 'income', ?, balance, NULL, ?, ? FROM rfas_treasury WHERE country_id = ?").bind(now, P, 'Pinjaman Federasi: ' + reason, pretty(k), id),
+    await audit(db, k, 'loan_grant', id, { principal: P, ...out, parts, reason })
+  ]);
+  return out;
+}
+
+async function settleIncome(ctx, db) {
   const cur = (await weekInfo(ctx)).year;
   const due = (await db.prepare('SELECT country_id, last_year FROM rfas_treasury WHERE last_year < ?').bind(cur).all()).results;
   if (!due.length) return 0;
@@ -690,6 +744,7 @@ async function marketSave(db, k, a) {
 
 /* ---------- peta fungsi ---------- */
 const PUBLIC = {
+  rfas_loans: (c, db) => loanList(c, db),
   rfas_market: (c, db) => marketRows(db),
   rfas_public_economy: (c, db) => publicEconomy(c, db),
   rfas_public_news: (c, db) => publicNews(db),
@@ -703,6 +758,7 @@ const PUBLIC = {
   rfas_login: (c, db, a) => login(c, db, a)
 };
 const ADMIN = {
+  rfas_loan_save: (c, db, k, a) => loanSave(c, db, k, a),
   rfas_market_save: (c, db, k, a) => marketSave(db, k, a),
   rfas_logout: async (c, db, k, a) => { await db.prepare('DELETE FROM rfas_sessions WHERE token_hash = ?').bind(await sha256hex(String(a.p_token ?? ''))).run(); return null; },
   rfas_admin_load: (c, db, k) => adminLoad(c, db, k),

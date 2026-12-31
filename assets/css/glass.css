@@ -38,3 +38,15 @@ input,select,textarea{border-radius:14px!important;background-color:rgba(7,11,30
 .mk-top b{display:block;font-size:1.7rem;font-weight:500;font-variant-numeric:tabular-nums}
 #market table{width:100%;border-collapse:collapse;text-align:left}#market td{padding:.45rem .2rem;border-bottom:1px solid var(--edge)}#market td+td{text-align:right}
 #market svg{width:100%;height:90px}.up{color:#6fe0a8}.down{color:#ff8a8a}
+/* gambar kekaisaran + taman satu lembaran */
+#rumah>section{width:auto;margin:0;padding:0}#rumah>section+section{margin-top:28px}
+/* kalender setahun tampil penuh */
+#duo{grid-template-columns:1fr}
+.yr{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:1.2rem 0;text-align:center}
+.yr>div{background:var(--gl-in);border:1px solid var(--edge);border-radius:16px;padding:10px}.yr>div.on{border-color:var(--gold)}
+.yr span{display:inline-block;width:2rem;line-height:2rem;border-radius:50%;font-size:.85rem}.yr span.now{background:var(--gold);color:#0b1020}.yr span.ev{box-shadow:inset 0 0 0 1px var(--gold)}
+.agenda{list-style:none;padding:0;text-align:left;max-width:640px;margin:0 auto}.agenda li{padding:.5rem 0;border-bottom:1px solid var(--edge)}
+/* nebula di antara tampilan utama dan menu di bawahnya */
+#home{position:relative}
+#home::after{content:"";position:absolute;left:0;right:0;bottom:-90px;height:240px;pointer-events:none;z-index:1;
+background:radial-gradient(50% 55% at 25% 55%,rgba(64,110,255,.45),transparent 70%),radial-gradient(48% 60% at 75% 45%,rgba(150,80,220,.42),transparent 70%),linear-gradient(transparent,#0b0f2b 62%,transparent)}

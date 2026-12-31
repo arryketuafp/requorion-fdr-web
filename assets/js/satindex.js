@@ -50,7 +50,7 @@
         return '<p><b class="' + (c.satisfied ? 'ok' : 'no') + '">' + e(c.country) + ' · ' + e(c.satisfied ? X.puas : X.tidak) + '</b><span>' + e(c.text) + '</span></p>';
       }).join('') + '</div>';
     }
-    host.innerHTML = h + '<p><a class="btn ghost" href="pages/ekonomi.html">' + X.eco + '</a></p></div>';
+    host.innerHTML = h + '</div>';
     var c = document.getElementById('sat-c'); if (c && msg && msg.keep) c.value = msg.keep;
   }
   function load() { return Rfas.rpc('rfas_sat_status', {}, 5000).then(function (r) { st = r; }).catch(function () { st = null; }); }
