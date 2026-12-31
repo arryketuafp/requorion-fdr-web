@@ -24,6 +24,8 @@ const STATEMENTS = [
 
 const SAT_NOTES = 'CREATE TABLE IF NOT EXISTS rfas_vote_notes (week INTEGER NOT NULL, country_id TEXT NOT NULL, text TEXT NOT NULL CHECK (length(text) <= 50), at INTEGER NOT NULL, PRIMARY KEY (week, country_id))';
 
+const MARKET = 'CREATE TABLE IF NOT EXISTS rfas_market (id INTEGER PRIMARY KEY AUTOINCREMENT, period TEXT NOT NULL, at INTEGER NOT NULL, data TEXT NOT NULL)';
+
 let done = false;
 const state = async db => (await db.prepare("SELECT (SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'rfas_settings') AS t, (SELECT COUNT(*) FROM pragma_table_info('rfas_settings') WHERE name = 'infl_mode') AS c").first());
 
@@ -33,10 +35,10 @@ export async function ensureSchema(db) {
     const s = await state(db);
     if (!s.t) return;                       // database kosong: pakai d1/schema.sql
     if (!s.c) await db.batch(STATEMENTS.map(q => db.prepare(q)));
-    await db.prepare(SAT_NOTES).run();      // komentar suara kepuasan
+    await db.prepare(SAT_NOTES).run(); await db.prepare(MARKET).run();      // komentar suara kepuasan
     done = true;
   } catch (e) {
-    try { if ((await state(db)).c) { await db.prepare(SAT_NOTES).run(); done = true; return; } } catch (x) { /* dicoba lagi pada permintaan berikutnya */ }
+    try { if ((await state(db)).c) { await db.prepare(SAT_NOTES).run(); await db.prepare(MARKET).run(); done = true; return; } } catch (x) { /* dicoba lagi pada permintaan berikutnya */ }
     console.error('MIGRATION_FAILED', e && e.message);
   }
 }

@@ -9,6 +9,7 @@ const CATS = ['announcement', 'government', 'science', 'diplomacy', 'civilizatio
 const IND = ['industry', 'trade', 'infra', 'hr', 'stability', 'external'];
 const COND = ['vgood', 'good', 'normal', 'bad', 'vbad'];   // sangat baik, baik, normal, buruk, sangat buruk
 import { ensureSchema } from './migrate.js';
+import Engine from '../assets/js/engine.js';
 import Econ from '../assets/js/economy.js';   // rumus sama persis dengan yang dipakai situs
 const enc = new TextEncoder();
 
@@ -658,8 +659,38 @@ async function commentsRecent(ctx, db) {
     .map(r => ({ id: r.id, news_key: r.news_key, news_title: st.get(r.news_key) ?? titles.get(r.news_key) ?? '(berita dihapus)', country: names.get(r.country_id) || r.country_id, text: r.text, at: iso(r.at) }));
 }
 
+/* ---------- IHSR & Tael ---------- */
+async function marketRows(db) { // revisi terbaru tiap periode, urut lama -> baru
+  const r = (await db.prepare('SELECT period, data FROM rfas_market WHERE id IN (SELECT MAX(id) FROM rfas_market GROUP BY period) ORDER BY period').all()).results;
+  return r.map(x => ({ period: x.period, ...JSON.parse(x.data) }));
+}
+async function marketSave(db, k, a) {
+  const period = String(a.period ?? ''), reason = str(String(a.reason ?? '').trim(), 200);
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) throw bad('PERIOD_INVALID');
+  const num = v => { const n = Number(String(v ?? '').trim().replace(',', '.') || NaN); if (!isFinite(n)) throw bad('NUMBER_INVALID'); return n; };
+  const lines = (t, len) => String(t ?? '').slice(0, 4000).split('\n').map(x => x.trim()).filter(Boolean).map(x => { const p = x.split('|').map(y => y.trim()); if (p.length !== len || !p[0]) throw bad('LINE_INVALID'); return p; });
+  const rows = await marketRows(db), last = rows.at(-1), prev = rows.filter(x => x.period < period).at(-1);
+  if (last && period < last.period) throw bad('PERIOD_OLD');
+  let data;
+  try {
+    const companies = lines(a.companies, 7).map(([name, wt, ...f]) => { const [F, I, S, T, P] = f.map(num), s = Engine.stock({ F, I, S, T, P }); return { name, w: num(wt), f: [F, I, S, T, P], r: s.value, review: s.review }; });
+    const ix = Engine.index(prev ? prev.index : 1000, companies);
+    const inp = { E: num(a.E), Q: num(a.Q), aG: num(a.aG), aS: num(a.aS) };
+    const tael = Engine.tael(Engine.base(ix.value, inp.E, inp.Q), inp.aG, inp.aS);
+    const currencies = lines(a.currencies, 3).map(([name, K, start]) => { const old = prev && prev.currencies.find(c => c.name === name), x = Engine.fx(old ? old.fx : num(start), tael.value, num(K)); return { name, K: num(K), start: num(start), local: x.local, fx: x.fx }; });
+    data = { index: ix.index, change: ix.value, tael: { gold: tael.gold, silver: tael.silver, total: tael.value }, inputs: inp, companies, currencies, review: ix.review || tael.review || companies.some(c => c.review) };
+  } catch (e) { if (e instanceof HttpErr) throw e; throw bad(e.message); }
+  if (!a.publish) return data;
+  if (!reason) throw bad('REASON_REQUIRED');
+  if (data.review && !a.override) throw bad('NEEDS_OVERRIDE');
+  await db.batch([db.prepare('INSERT INTO rfas_market(period, at, data) VALUES(?,?,?)').bind(period, Date.now(), JSON.stringify(data)),
+    await audit(db, k, 'market_publish', period, { reason, before: prev ? prev.index : 1000, after: data.index, override: !!a.override })]);
+  return data;
+}
+
 /* ---------- peta fungsi ---------- */
 const PUBLIC = {
+  rfas_market: (c, db) => marketRows(db),
   rfas_public_economy: (c, db) => publicEconomy(c, db),
   rfas_public_news: (c, db) => publicNews(db),
   rfas_public_countries: (c, db) => publicCountries(db),
@@ -672,6 +703,7 @@ const PUBLIC = {
   rfas_login: (c, db, a) => login(c, db, a)
 };
 const ADMIN = {
+  rfas_market_save: (c, db, k, a) => marketSave(db, k, a),
   rfas_logout: async (c, db, k, a) => { await db.prepare('DELETE FROM rfas_sessions WHERE token_hash = ?').bind(await sha256hex(String(a.p_token ?? ''))).run(); return null; },
   rfas_admin_load: (c, db, k) => adminLoad(c, db, k),
   rfas_set_inflation: (c, db, k, a) => setInflation(db, k, a),
