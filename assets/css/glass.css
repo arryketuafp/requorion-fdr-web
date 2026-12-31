@@ -1,0 +1,29 @@
+/* Wajah kaca Requorion: lembaran kaca tebal semi transparan melayang di atas cahaya. Dimuat paling akhir. */
+:root{--gl:linear-gradient(155deg,rgba(132,160,230,.16),rgba(20,30,66,.52) 38%,rgba(14,20,48,.60));--gl-in:rgba(255,255,255,.065);--edge:rgba(190,210,255,.18);--r:28px;
+--lift:inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(120,150,255,.10),0 30px 70px -20px rgba(1,3,14,.75)}
+body{background:#070b1c!important}
+body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;background:
+ radial-gradient(45vw 45vw at 0 8%,rgba(64,120,255,.55),transparent 65%),radial-gradient(40vw 40vw at 100% 35%,rgba(132,84,220,.50),transparent 65%),
+ radial-gradient(50vw 40vw at 30% 105%,rgba(30,150,200,.34),transparent 65%),#070b1c}
+/* lembaran utama */
+main>section.wrap,.pg main.wrap,.adm-panel,.adm-login{background:var(--gl)!important;border:1px solid var(--edge)!important;border-radius:var(--r)!important;box-shadow:var(--lift);backdrop-filter:blur(24px) saturate(150%);-webkit-backdrop-filter:blur(24px) saturate(150%)}
+main>section.wrap{width:min(1120px,calc(100% - 24px));margin:28px auto;padding:clamp(20px,4vw,48px)!important}
+.pg main.wrap{width:calc(100% - 24px);margin:24px auto;padding:clamp(18px,4vw,44px)}
+/* kepingan di dalamnya: tanpa blur supaya ringan di HP */
+.card,.eco-card,.eco-box,.eco-sum>div,.galaxy,.sat-cm,.cb,.palace,.mc,.garden .car,main figure{background:var(--gl-in)!important;border:1px solid var(--edge)!important;border-radius:18px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.12);backdrop-filter:none;-webkit-backdrop-filter:none;overflow:hidden}
+.sat-cm{overflow-y:auto;padding:0 16px}
+/* bilah mengambang */
+#nav,#nav.solid{top:10px;left:10px;right:10px;width:auto;border-radius:22px!important;background:rgba(18,27,60,.62)!important;border:1px solid var(--edge)!important;box-shadow:var(--lift);backdrop-filter:blur(22px) saturate(150%);-webkit-backdrop-filter:blur(22px) saturate(150%)}
+#drawer{background:rgba(14,21,50,.82)!important;border-radius:0 var(--r) var(--r) 0;backdrop-filter:blur(26px);-webkit-backdrop-filter:blur(26px)}
+.adm-side{margin:12px;height:calc(100vh - 24px)!important;background:var(--gl)!important;border:1px solid var(--edge)!important;border-radius:var(--r)!important;box-shadow:var(--lift)}
+@media(max-width:800px){.adm-side{height:auto!important;margin:8px}}
+/* kontrol */
+.btn,.adm-btn,.lang button,.chips button,.sat-choice button,.adm-nav a,.adm-nav button{border-radius:999px!important}
+input,select,textarea{border-radius:14px!important;background-color:rgba(7,11,30,.55)!important;border:1px solid var(--edge)!important;color:#eef2ff}
+.btn:not(.ghost){background:linear-gradient(180deg,#e2c47c,#b8944a);color:#0b1020;border-color:transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 10px 24px -10px rgba(198,164,92,.8)}
+:focus-visible{outline:2px solid #9cc2ff;outline-offset:2px}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){main>section.wrap,.pg main.wrap,.adm-panel,#nav{background:#141d42!important}}
+@media(prefers-reduced-transparency:reduce){main>section.wrap,.pg main.wrap,.adm-panel,#nav,#drawer{background:#141d42!important;backdrop-filter:none}}
+#ticker{margin-top:14px;left:10px!important;right:10px!important;width:auto!important;border-radius:999px;overflow:hidden;background:rgba(18,27,60,.72)!important;border:1px solid var(--edge)!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.sat-box,#calendar #cal,.rd-box,#eco-list,.eco-figs,.eco-health,.eco-ind,.eco-warn,#arch li{background:var(--gl-in)!important;border:1px solid var(--edge)!important;border-radius:20px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.12)!important}
+#cal span{border-radius:10px;background-color:rgba(255,255,255,.05)}
