@@ -50,7 +50,12 @@ input,select,textarea{border-radius:14px!important;background-color:rgba(7,11,30
 .yr>div{background:var(--gl-in);border:1px solid var(--edge);border-radius:16px;padding:10px}.yr>div.on{border-color:var(--gold)}
 .yr span{display:inline-block;width:2rem;line-height:2rem;border-radius:50%;font-size:.85rem}.yr span.now{background:var(--gold);color:#0b1020}.yr span.ev{box-shadow:inset 0 0 0 1px var(--gold)}
 .agenda{list-style:none;padding:0;text-align:left;max-width:640px;margin:0 auto}.agenda li{padding:.5rem 0;border-bottom:1px solid var(--edge)}
-/* nebula di antara tampilan utama dan menu di bawahnya */
-#home{position:relative}
-#home::after{content:"";position:absolute;left:0;right:0;bottom:-90px;height:240px;pointer-events:none;z-index:1;
-background:radial-gradient(50% 55% at 25% 55%,rgba(64,110,255,.45),transparent 70%),radial-gradient(48% 60% at 75% 45%,rgba(150,80,220,.42),transparent 70%),linear-gradient(transparent,#0b0f2b 62%,transparent)}
+
+/* video memudar ke halaman; nebula biru ungu ada di bawahnya, dekat panel pasar */
+#home{background:transparent!important}
+#home video{-webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent)}
+@media(max-width:800px){#home::before{content:"";position:absolute;inset:0;z-index:-1;opacity:.6;background:url(../images/nebula-poster.jpg) 60% center/cover;-webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent)}}
+#home::after{-webkit-mask-image:linear-gradient(transparent,#000 55%,transparent);mask-image:linear-gradient(transparent,#000 55%,transparent);top:auto;bottom:0;height:48%;background:radial-gradient(55% 70% at 25% 78%,rgba(64,110,255,.55),transparent 72%),radial-gradient(52% 72% at 76% 72%,rgba(150,80,220,.52),transparent 72%)}
+main>#market{margin-top:-40px;position:relative;z-index:2;box-shadow:var(--lift),0 -30px 120px rgba(105,85,225,.45)}
+#market .flat{color:#9aa3b5}
+#rumah>#overview{grid-column:1/-1;border-bottom:1px solid var(--edge);padding-bottom:24px}
