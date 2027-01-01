@@ -284,7 +284,36 @@ async function economyCore(db) {
 
 /* Kas negara: tiap pergantian tahun Requorion (Kamis 00.00 WIB) server menambah kas sebesar pendapatan RIIL negara.
    Berjalan lewat Cron Trigger; juga "menyusul" saat ada yang membuka data (aman diulang: satu tahun hanya dikreditkan sekali). */
-async function settleTreasury(ctx, db) { const n = await settleIncome(ctx, db); await settleLoans(db); return n; }
+async function settleTreasury(ctx, db) { const n = await settleIncome(ctx, db); await settleDividends(ctx, db); await settleLoans(db); return n; }
+
+/* dividen: tiap tahun RP, lembar x harga x persen masuk kas. Satu batch + last_year = tidak bisa dobel */
+async function settleDividends(ctx, db) {
+  const cur = (await weekInfo(ctx)).year;
+  for (const d of (await db.prepare('SELECT name, rate, last_year FROM rfas_dividend WHERE last_year < ?').bind(cur).all()).results) {
+    const hold = (await db.prepare('SELECT country_id, qty FROM rfas_holdings WHERE company = ? AND qty > 0').bind(d.name).all()).results;
+    const price = (await db.prepare('SELECT price FROM rfas_stock WHERE name = ?').bind(d.name).first())?.price ?? MIN_PRICE;
+    for (let y = d.last_year + 1; y <= cur && y - d.last_year <= 520; y++) {
+      const guard = 'EXISTS(SELECT 1 FROM rfas_dividend WHERE name = ? AND last_year = ?)', q = [];
+      for (const h of hold) {
+        const amt = money(h.qty * price * d.rate / 100);
+        if (!(amt > 0)) continue;
+        q.push(db.prepare('UPDATE rfas_treasury SET balance = round(balance + ?, 2), updated_at = ? WHERE country_id = ? AND ' + guard).bind(amt, Date.now(), h.country_id, d.name, y - 1),
+          db.prepare("INSERT INTO rfas_treasury_log(at, country_id, kind, amount, balance_after, year, note, actor) SELECT ?, country_id, 'income', ?, balance, NULL, ?, 'server' FROM rfas_treasury WHERE country_id = ? AND " + guard).bind(Date.now(), amt, 'Dividen ' + d.name + ' tahun ' + y, h.country_id, d.name, y - 1));
+      }
+      q.push(db.prepare('UPDATE rfas_dividend SET last_year = ? WHERE name = ? AND last_year = ?').bind(y, d.name, y - 1));
+      await db.batch(q);
+    }
+  }
+}
+async function dividendSave(ctx, db, k, a) {
+  const name = String(a.company ?? ''), rate = Number(a.rate);
+  if (!(await companiesNow(db)).some(c => c.name === name)) throw bad('COMPANY_INVALID');
+  if (!(rate >= 0 && rate <= 20)) throw bad('NUMBER_INVALID');
+  await settleTreasury(ctx, db);
+  const cur = (await weekInfo(ctx)).year;
+  await db.batch([db.prepare('INSERT INTO rfas_dividend(name, rate, last_year) VALUES(?,?,?) ON CONFLICT(name) DO UPDATE SET rate = excluded.rate').bind(name, rate, cur), await audit(db, k, 'dividend_rate', name, { rate })]);
+  return null;
+}
 
 /* cicilan: satu pinjaman + satu tahun RP hanya sekali (kolom last_year); kas tidak minus */
 async function settleLoans(db) {
@@ -744,7 +773,7 @@ async function marketSave(db, k, a) {
   if (held.some(h => !data.companies.some(c => (Object.hasOwn(coRen, c.name) ? coRen[c.name] : c.name) === h))) throw bad('HOLDINGS_EXIST');
   for (const c of data.companies) {
     const was = Object.hasOwn(coRen, c.name) ? String(coRen[c.name]) : c.name;
-    if (was !== c.name) for (const [t, col] of [['rfas_stock', 'name'], ['rfas_holdings', 'company'], ['rfas_trades', 'company']]) renames.push(db.prepare(`UPDATE ${t} SET ${col} = ? WHERE ${col} = ?`).bind(c.name, was));
+    if (was !== c.name) for (const [t, col] of [['rfas_stock', 'name'], ['rfas_holdings', 'company'], ['rfas_trades', 'company'], ['rfas_dividend', 'name']]) renames.push(db.prepare(`UPDATE ${t} SET ${col} = ? WHERE ${col} = ?`).bind(c.name, was));
     const before = same?.companies.find(x => x.name === was)?.r || 0;
     moves.push(db.prepare('INSERT OR IGNORE INTO rfas_stock(name, price) VALUES(?,?)').bind(c.name, MIN_PRICE),
       db.prepare('UPDATE rfas_stock SET price = max(?, round(price * ?, 2)) WHERE name = ?').bind(MIN_PRICE, (1 + c.r / 100) / (1 + before / 100), c.name));
@@ -827,9 +856,10 @@ async function stockState(ctx, db) {
   const names = new Map((await registry(ctx, db)).list.map(s => [s.id, s.name]));
   const prices = new Map((await db.prepare('SELECT name, price FROM rfas_stock').all()).results.map(r => [r.name, r.price]));
   const named = q => q.results.map(({ country_id, ...r }) => ({ country_id, country: names.get(country_id) || country_id, ...r }));
+  const div = new Map((await db.prepare('SELECT name, rate FROM rfas_dividend').all()).results.map(r => [r.name, r.rate]));
   return {
     chart: await marketEvents(db),
-    stocks: (await companiesNow(db)).map(c => ({ name: c.name, price: prices.get(c.name) ?? MIN_PRICE })),
+    stocks: (await companiesNow(db)).map(c => ({ name: c.name, price: prices.get(c.name) ?? MIN_PRICE, dividend: div.get(c.name) || 0 })),
     holdings: named(await db.prepare('SELECT country_id, company, qty FROM rfas_holdings WHERE qty > 0 ORDER BY company, qty DESC').all()),
     trades: named(await db.prepare('SELECT country_id, at, company, side, qty, price, total FROM rfas_trades ORDER BY id DESC LIMIT 50').all())
   };
@@ -945,6 +975,7 @@ const PUBLIC = {
 };
 const ADMIN = {
   rfas_game_config_save: (c, db, k, a) => gameConfigSave(db, k, a),
+  rfas_dividend_save: (c, db, k, a) => dividendSave(c, db, k, a),
   rfas_stock_price: (c, db, k, a) => priceSave(db, k, a),
   rfas_stock_trade: (c, db, k, a) => trade(c, db, k, a),
   rfas_member_code_add: (c, db, k, a) => memberCodeAdd(db, k, a),

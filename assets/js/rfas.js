@@ -235,7 +235,7 @@
     if (!s.stocks.length) { box.innerHTML = '<p class="muted">Terbitkan data IHSR dulu agar ada perusahaan.</p>'; return; }
     const opt = (v, t) => `<option value="${e(v)}">${e(t)}</option>`;
     box.innerHTML = `<p class="hint">Harga minimal 20 TE. Tiap negara maksimal 1.000 lembar per perusahaan. Biaya 1%. Tiap 100 lembar menggeser harga 1% dan ikut menggerakkan IHSR sesuai bobot.</p>
-      <div class="adm-scroll" data-lenis-prevent><table class="adm-table"><thead><tr><th>Perusahaan</th><th>Harga per lembar (TE)</th><th></th></tr></thead><tbody>${s.stocks.map(x => `<tr data-sn="${e(x.name)}"><td><b>${e(x.name)}</b></td><td>${cell('price', x.price, 'Harga')}</td><td><button type="button" class="adm-btn ghost sm" data-act="sx-price">Simpan harga</button></td></tr>`).join('')}</tbody></table></div>
+      <div class="adm-scroll" data-lenis-prevent><table class="adm-table"><thead><tr><th>Perusahaan</th><th>Harga per lembar (TE)</th><th></th><th>Dividen per tahun (%, maks 20)</th><th></th></tr></thead><tbody>${s.stocks.map(x => `<tr data-sn="${e(x.name)}"><td><b>${e(x.name)}</b></td><td>${cell('price', x.price, 'Harga')}</td><td><button type="button" class="adm-btn ghost sm" data-act="sx-price">Simpan harga</button></td><td>${cell('rate', x.dividend, 'Dividen')}</td><td><button type="button" class="adm-btn ghost sm" data-act="sx-div">Simpan dividen</button></td></tr>`).join('')}</tbody></table></div>
       <h4>Transaksi</h4><div class="adm-row">
         <label>Negara<select id="sx-country">${S.states.slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => opt(c.id, c.name)).join('')}</select></label>
         <label>Perusahaan<select id="sx-company">${s.stocks.map(x => opt(x.name, x.name)).join('')}</select></label>
@@ -592,6 +592,7 @@
       await api('rfas_game_config_save', a); toast('Hadiah ' + GNAME[a.game][0] + ' disimpan.');
     }),
     'sx-prev': b => sendTrade(b, false), 'sx-go': b => { if (confirm('Proses transaksi ini? Kas negara langsung berubah.')) sendTrade(b, true); },
+    'sx-div': b => busy(b, async () => { const tr = b.closest('tr'); await api('rfas_dividend_save', { company: tr.dataset.sn, rate: parseAmount(tr.querySelector('[data-k=rate]').value) }); await drawStock(); toast('Dividen disimpan.'); }),
     'sx-price': b => busy(b, async () => { const tr = b.closest('tr'); await api('rfas_stock_price', { company: tr.dataset.sn, price: parseAmount(tr.querySelector('[data-k=price]').value) }); await drawStock(); toast('Harga disimpan.'); }),
     'mb-add': b => busy(b, async () => {
       const name = $('#mb-name').value.trim(); if (!name) return toast('Isi nama anggota.', 'err');

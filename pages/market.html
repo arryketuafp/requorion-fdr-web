@@ -32,12 +32,12 @@ function draw(){
  const rows=tab==='kurs'?kurs:stocks,s=sel===null?ix:rows[sel];
  $('#name').textContent=s.n;$('#val').textContent=f(last(s.h));$('#chg').innerHTML=pct(delta(s.h));$('#chart').innerHTML=line(s.h);
  if(tab==='trx'){$('#list').innerHTML=st.trades.length?'<table>'+st.trades.slice(0,20).map(t=>`<tr><td>${e(t.country)}<br><small>${e(t.company)}</small></td><td class="${t.side==='buy'?'up':'dn'}">${t.side==='buy'?'Beli':'Jual'} ${t.qty}</td><td>${f(t.price)} TE</td></tr>`).join('')+'</table>':'<p class="mu">Belum ada transaksi.</p>';return}
- $('#list').innerHTML=rows.length?'<table>'+rows.map((r,i)=>`<tr data-i="${i}" class="${i===sel?'on':''}"><td>${e(r.n)}</td><td>${line(r.h)}</td><td><b>${f(last(r.h))}</b><br>${pct(delta(r.h))}</td></tr>`).join('')+'</table>':'<p class="mu">Belum ada data.</p>';
+ $('#list').innerHTML=rows.length?'<table>'+rows.map((r,i)=>`<tr data-i="${i}" class="${i===sel?'on':''}"><td>${e(r.n)}${r.d?`<br><small>Dividen ${f(r.d)}% / tahun</small>`:''}</td><td>${line(r.h)}</td><td><b>${f(last(r.h))}</b><br>${pct(delta(r.h))}</td></tr>`).join('')+'</table>':'<p class="mu">Belum ada data.</p>';
 }
 Promise.all([Rfas.rpc('rfas_market',{},8000),Rfas.rpc('rfas_stock_state',{},8000)]).then(([m,s])=>{
  st=s;const l=last(m);
  ix={n:'IHSR · Indeks Saham Requorion',h:[1000,...s.chart.map(x=>x.v)]};
- stocks=s.stocks.map(c=>{const t=s.trades.filter(x=>x.company===c.name).reverse().map(x=>x.price);return{n:c.name,h:[...t,c.price]}});
+ stocks=s.stocks.map(c=>{const t=s.trades.filter(x=>x.company===c.name).reverse().map(x=>x.price);return{n:c.name,d:c.dividend,h:[...t,c.price]}});
  const idx=k=>m.reduce((a,p)=>[...a,last(a)*(1+p.tael[k]/100)],[100]);
  if(l)kurs=[{n:'Tael Emas (indeks, awal 100)',h:idx('gold')},{n:'Tael Perak (indeks, awal 100)',h:idx('silver')},
   ...l.currencies.map(c=>({n:c.name+' per 1 Tael Emas',h:m.flatMap(p=>p.currencies.filter(x=>x.name===c.name).map(x=>x.fx))}))];
