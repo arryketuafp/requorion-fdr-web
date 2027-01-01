@@ -8,7 +8,7 @@ function show(){state='story';const q=TX.intro[pg];$('#ov').hidden=false;$('#ovi
 $('#ovt').onclick=()=>{if(tm){clearInterval(tm);tm=null;$('#ovt').textContent=$('#ovt')._f}};
 $('#go').onclick=()=>{if(!TX)return;if(state==='story'&&pg<TX.intro.length-1){pg++;show()}else start()};$('#sk').onclick=()=>{if(TX)start()};
 const star=()=>Array.from({length:70},()=>({x:R()*W,y:R()*H,s:R()*1.6+.3}));
-function start(){clearInterval(tm);state='play';$('#ov').hidden=true;S={x:W/2,y:H-90,tx:W/2,ty:H-90,ships:1,w:1,lives:3,sh:false,inv:0,fire:0,score:0,pf:0,pl:0,wave:0,wk:0,sp:0,sp2:0,msg:'',mt:0,sats:false,b:[],e:[],eb:[],u:[],q:[],boss:null,endT:0,st:star(),moons:Array.from({length:7},(_,i)=>({x:R()*W,y:H-30-R()*70,r:i?2+R()*3:7,v:6+R()*10}))};nextWave()}
+function start(){Reward.start('vahala');clearInterval(tm);state='play';$('#ov').hidden=true;S={x:W/2,y:H-90,tx:W/2,ty:H-90,ships:1,w:1,lives:3,sh:false,inv:0,fire:0,score:0,pf:0,pl:0,wave:0,wk:0,sp:0,sp2:0,msg:'',mt:0,sats:false,b:[],e:[],eb:[],u:[],q:[],boss:null,endT:0,st:star(),moons:Array.from({length:7},(_,i)=>({x:R()*W,y:H-30-R()*70,r:i?2+R()*3:7,v:6+R()*10}))};nextWave()}
 function nextWave(){S.wave++;S.wk=0;S.sp=0;S.sp2=0;S.fg=0;S.msg=TX.waves[S.wave-1];S.mt=2.6;
  if(S.wave===2){S.sp=4;S.fm={x:W/2,y:-70,t:0,shot:1.6,dive:4};S.fmSp=true;for(let r=0;r<3;r++)for(let c=0;c<6;c++)S.e.push(E({k:'s',fm:true,row:r,col:c,ox:(c-2.5)*28,oy:r*22,x:W/2,y:-70,r:10,hp:2,pts:25,sh:false}))}
  if(S.wave===3){S.sats=true;for(let i=0;i<5;i++)S.e.push(E({k:'t',x:42+i*69,y:-20,ty:60+(i%2)*34,vy:70,r:18,hp:16,pts:60,cd:1+R()*1.5}))}
@@ -28,7 +28,7 @@ function kill(e){S.score+=e.pts;boom(e.x,e.y,e.k==='m'?'#ff9a3c':'#5ad7ff');if(e
 function ebul(x,y,tx,ty,v){const a=Math.atan2(ty-y,tx-x);S.eb.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v})}
 function spread(x,y,v,n,sp){const s=S,a0=Math.atan2(ship0().y-y,ship0().x-x);for(let i=0;i<n;i++){const a=a0+(i-(n-1)/2)*sp;s.eb.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v})}}
 const ship0=()=>({x:S.x,y:S.y});
-function end(win){state='end';if(S.score>best){best=S.score;localStorage.setItem('vahala-best',best)}$('#ovi').hidden=true;$('#ovw').textContent='';$('#sk').hidden=true;$('#ov').hidden=false;
+function end(win){if(win)Reward.finish(1);state='end';if(S.score>best){best=S.score;localStorage.setItem('vahala-best',best)}$('#ovi').hidden=true;$('#ovw').textContent='';$('#sk').hidden=true;$('#ov').hidden=false;
  $('#ovt').textContent=`${win?TX.win:TX.lose}\n\n${TX.score}: ${S.score} · ${TX.best}: ${best}\n\n${TX.disc}`;$('#ovt')._f=$('#ovt').textContent;$('#go').textContent=TX.again}
 function upd(dt){const s=S;
  if(K.arrowleft||K.a)s.tx-=260*dt;if(K.arrowright||K.d)s.tx+=260*dt;if(K.arrowup||K.w)s.ty-=260*dt;if(K.arrowdown||K.s)s.ty+=260*dt;

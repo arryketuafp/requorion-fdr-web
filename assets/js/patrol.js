@@ -7,7 +7,7 @@ function init(){S={x:W/2,y:H-80,tx:W/2,ty:H-80,life:3,score:0,kills:0,inv:0,las:
 function ast(){const k=R(),r=k<.5?12:k<.82?20:28;return{x:20+R()*(W-40),y:-30,r,hp:r===28?4:r===20?2:1,vx:(R()-.5)*40,vy:65+R()*55+Math.min(110,S.kills*1.4),rot:0,sp:(R()-.5)*3,sh:Array.from({length:9},()=>.78+R()*.3)}}
 function boom(x,y,c){for(let i=0;i<10;i++)S.q.push({x,y,vx:(R()-.5)*180,vy:(R()-.5)*180,t:.5,c})}
 function hit(){const s=S;if(s.inv>0)return;if(s.sh){s.sh=false;s.inv=1}else{s.life--;s.inv=1.6;boom(s.x,s.y,'#E5E9F0');if(s.life<=0)end()}}
-function end(){over=true;if(S.score>best){best=S.score;localStorage.setItem('patrol-best',best)}$('#ovt').textContent=p(`Misi selesai. Skor ${S.score}. Terbaik ${best}.`,`Mission over. Score ${S.score}. Best ${best}.`);$('#go').textContent=p('MAIN LAGI','PLAY AGAIN');$('#ov').hidden=false}
+function end(){over=true;Reward.finish(S.score);if(S.score>best){best=S.score;localStorage.setItem('patrol-best',best)}$('#ovt').textContent=p(`Misi selesai. Skor ${S.score}. Terbaik ${best}.`,`Mission over. Score ${S.score}. Best ${best}.`);$('#go').textContent=p('MAIN LAGI','PLAY AGAIN');$('#ov').hidden=false}
 function upd(dt){const s=S,sp=260;
 if(K.arrowleft||K.a)s.tx-=sp*dt;if(K.arrowright||K.d)s.tx+=sp*dt;if(K.arrowup||K.w)s.ty-=sp*dt;if(K.arrowdown||K.s)s.ty+=sp*dt;
 s.tx=cl(s.tx,16,W-16);s.ty=cl(s.ty,H*.35,H-30);s.x+=(s.tx-s.x)*Math.min(1,dt*14);s.y+=(s.ty-s.y)*Math.min(1,dt*14);
@@ -36,7 +36,7 @@ function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;if(!over&&!docum
 function mv(e){const r=cv.getBoundingClientRect();S.tx=(e.clientX-r.left)/r.width*W;S.ty=(e.clientY-r.top)/r.height*H-48}
 cv.addEventListener('pointerdown',e=>{T=true;try{cv.setPointerCapture(e.pointerId)}catch(x){}if(S&&!over)mv(e)});cv.addEventListener('pointermove',e=>{if(T&&S&&!over)mv(e)});['pointerup','pointercancel'].forEach(v=>cv.addEventListener(v,()=>T=false));
 addEventListener('keydown',e=>{K[e.key.length===1?e.key.toLowerCase():e.key.toLowerCase()]=1;if(e.key.startsWith('Arrow'))e.preventDefault()});addEventListener('keyup',e=>{K[e.key.toLowerCase()]=0});
-$('#go').onclick=()=>{init();over=false;$('#ov').hidden=true};
+$('#go').onclick=()=>{Reward.start('patrol');init();over=false;$('#ov').hidden=true};
 document.querySelectorAll('[data-t]').forEach(e=>e.textContent=p(e.dataset.t.split('|')[0],e.dataset.t.split('|')[1]));
 init();$('#ovt').textContent=p(`Geser jari untuk menggerakkan pesawat. Tembakan otomatis. Ambil L (laser) dan S (perisai). Terbaik ${best}.`,`Drag to move your ship. It fires automatically. Pick up L (laser) and S (shield). Best ${best}.`);$('#go').textContent=p('MULAI','START');requestAnimationFrame(loop);
 })();

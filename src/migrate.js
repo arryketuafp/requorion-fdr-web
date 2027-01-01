@@ -28,6 +28,13 @@ const MARKET = 'CREATE TABLE IF NOT EXISTS rfas_market (id INTEGER PRIMARY KEY A
 
 const LOANS = ["CREATE TABLE IF NOT EXISTS rfas_loans (id INTEGER PRIMARY KEY AUTOINCREMENT, country_id TEXT NOT NULL, principal REAL NOT NULL, rate REAL NOT NULL, tenor INTEGER NOT NULL, rating TEXT NOT NULL, annual REAL NOT NULL, outstanding REAL NOT NULL, arrears REAL NOT NULL, status TEXT NOT NULL, last_year INTEGER NOT NULL, at INTEGER NOT NULL)", "CREATE UNIQUE INDEX IF NOT EXISTS rfas_loans_one ON rfas_loans(country_id) WHERE status <> 'Repaid'"];
 
+const GAMES = [
+ "CREATE TABLE IF NOT EXISTS rfas_game_config (game TEXT PRIMARY KEY, reward REAL NOT NULL, target INTEGER NOT NULL, max_year INTEGER NOT NULL)",
+ "INSERT OR IGNORE INTO rfas_game_config VALUES('quiz',50,8,3),('patrol',75,1000,3),('orbit',150,10,3),('vahala',250,1,3)",
+ "CREATE TABLE IF NOT EXISTS rfas_game_runs (id TEXT PRIMARY KEY, country_id TEXT NOT NULL, game TEXT NOT NULL, year INTEGER NOT NULL, at INTEGER NOT NULL, ip TEXT NOT NULL, paid REAL, paid_at INTEGER)",
+ "CREATE INDEX IF NOT EXISTS rfas_game_runs_c ON rfas_game_runs (country_id, game, year)"
+];
+
 let done = false;
 const state = async db => (await db.prepare("SELECT (SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'rfas_settings') AS t, (SELECT COUNT(*) FROM pragma_table_info('rfas_settings') WHERE name = 'infl_mode') AS c").first());
 
@@ -37,10 +44,10 @@ export async function ensureSchema(db) {
     const s = await state(db);
     if (!s.t) return;                       // database kosong: pakai d1/schema.sql
     if (!s.c) await db.batch(STATEMENTS.map(q => db.prepare(q)));
-    await db.prepare(SAT_NOTES).run(); await db.prepare(MARKET).run(); for (const q of LOANS) await db.prepare(q).run();      // komentar suara kepuasan
+    await db.prepare(SAT_NOTES).run(); await db.prepare(MARKET).run(); for (const q of [...LOANS, ...GAMES]) await db.prepare(q).run();      // komentar suara kepuasan
     done = true;
   } catch (e) {
-    try { if ((await state(db)).c) { await db.prepare(SAT_NOTES).run(); await db.prepare(MARKET).run(); for (const q of LOANS) await db.prepare(q).run(); done = true; return; } } catch (x) { /* dicoba lagi pada permintaan berikutnya */ }
+    try { if ((await state(db)).c) { await db.prepare(SAT_NOTES).run(); await db.prepare(MARKET).run(); for (const q of [...LOANS, ...GAMES]) await db.prepare(q).run(); done = true; return; } } catch (x) { /* dicoba lagi pada permintaan berikutnya */ }
     console.error('MIGRATION_FAILED', e && e.message);
   }
 }

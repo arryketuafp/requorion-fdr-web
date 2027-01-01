@@ -5,7 +5,7 @@ const LC=50,SC=40,UP=[60,90],LD=[1.2,2,3],LR=[.6,.45,.32];
 let S,best=+localStorage.getItem('orbit-best')||0,last=0,sel=-1,pz=false;
 const pos=k=>{const a=-Math.PI/2+k*Math.PI/4;return[CX+RR*Math.cos(a),CY+RR*Math.sin(a)]};
 function init(){S={hp:20,tael:150,wave:0,done:0,state:'idle',spawn:0,left:0,gap:1,m:[],bm:[],sl:Array(8).fill(null),over:false};sel=-1;ui()}
-function startWave(){if(S.over||S.state==='run')return;S.wave++;S.state='run';S.left=5+S.wave*3;S.spawn=0;S.gap=Math.max(.35,1-S.wave*.04);ui()}
+function startWave(){if(S.over||S.state==='run')return;if(S.wave===0)Reward.start('orbit');S.wave++;S.state='run';S.left=5+S.wave*3;S.spawn=0;S.gap=Math.max(.35,1-S.wave*.04);ui()}
 function spawn(){const hv=S.wave>=3&&R()<.2;S.m.push({a:R()*6.283,d:300,hp:(2+S.wave*1.2)*(hv?3:1),mx:(2+S.wave*1.2)*(hv?3:1),r:hv?12:7,spd:Math.min(60,22+S.wave*1.6)*(hv?.7:1),dmg:hv?3:1,hv})}
 const mp=m=>[CX+m.d*Math.cos(m.a),CY+m.d*Math.sin(m.a)];
 function upd(dt){if(S.over||pz)return;
@@ -16,7 +16,7 @@ S.sl.forEach((t,k)=>{if(!t||t.ty!=='l')return;t.cd-=dt;if(t.cd>0)return;const[sx
  if(b){const[x,y]=mp(b);b.hp-=LD[t.lv-1];S.bm.push({x1:sx,y1:sy,x2:x,y2:y,t:.1});t.cd=LR[t.lv-1];if(b.hp<=0){b.dead=1;S.tael+=b.hv?16:8}}});
 S.m=S.m.filter(m=>!m.dead);S.bm.forEach(b=>b.t-=dt);S.bm=S.bm.filter(b=>b.t>0);
 if(S.hp<=0){S.hp=0;S.over=true;if(S.done>best){best=S.done;localStorage.setItem('orbit-best',best)}$('#ovt').textContent=p(`Planet jatuh. Gelombang bertahan: ${S.done}. Terbaik: ${best}.`,`The planet has fallen. Waves survived: ${S.done}. Best: ${best}.`);$('#go').textContent=p('MAIN LAGI','PLAY AGAIN');$('#ov').hidden=false;ui();return}
-if(S.state==='run'&&S.left===0&&!S.m.length){S.state='idle';S.done=S.wave;S.tael+=20+S.wave*5;if(S.done>best){best=S.done;localStorage.setItem('orbit-best',best)}ui()}
+if(S.state==='run'&&S.left===0&&!S.m.length){S.state='idle';S.done=S.wave;Reward.finish(S.done);S.tael+=20+S.wave*5;if(S.done>best){best=S.done;localStorage.setItem('orbit-best',best)}ui()}
 $('#hp').textContent=Math.ceil(S.hp);$('#tl').textContent=Math.floor(S.tael)}
 function drw(){g.fillStyle='#07111F';g.fillRect(0,0,W,H);
 g.strokeStyle='rgba(198,164,92,.25)';g.lineWidth=1;g.beginPath();g.arc(CX,CY,RR,0,6.283);g.stroke();

@@ -728,10 +728,11 @@ async function marketSave(db, k, a) {
   let data;
   try {
     const companies = lines(a.companies, 7).map(([name, wt, ...f]) => { const [F, I, S, T, P] = f.map(num), s = Engine.stock({ F, I, S, T, P }); return { name, w: num(wt), f: [F, I, S, T, P], r: s.value, review: s.review }; });
+    const ren = a.renames && typeof a.renames === 'object' ? a.renames : {};
     const ix = Engine.index(prev ? prev.index : 1000, companies);
     const inp = { E: num(a.E), Q: num(a.Q), aG: num(a.aG), aS: num(a.aS) };
     const tael = Engine.tael(Engine.base(ix.value, inp.E, inp.Q), inp.aG, inp.aS);
-    const currencies = lines(a.currencies, 3).map(([name, K, start]) => { const old = prev && prev.currencies.find(c => c.name === name), x = Engine.fx(old ? old.fx : num(start), tael.value, num(K)); return { name, K: num(K), start: num(start), local: x.local, fx: x.fx }; });
+    const currencies = lines(a.currencies, 3).map(([name, K, start]) => { const old = prev && prev.currencies.find(c => c.name === (Object.hasOwn(ren, name) ? ren[name] : name)), x = Engine.fx(old ? old.fx : num(start), tael.value, num(K)); return { name, K: num(K), start: num(start), local: x.local, fx: x.fx }; });
     data = { index: ix.index, change: ix.value, tael: { gold: tael.gold, silver: tael.silver, total: tael.value }, inputs: inp, companies, currencies, review: ix.review || tael.review || companies.some(c => c.review) };
   } catch (e) { if (e instanceof HttpErr) throw e; throw bad(e.message); }
   if (!a.publish) return data;
@@ -742,8 +743,59 @@ async function marketSave(db, k, a) {
   return data;
 }
 
+/* ---------- hadiah mini game: server yang menentukan jumlah, batas, dan mengisi kas ---------- */
+const MIN_SEC = { quiz: 15, patrol: 40, orbit: 90, vahala: 45 };   // selesai lebih cepat dari ini = ditolak
+const GAME_NAME = { quiz: 'Kuis Requorion', patrol: 'Patroli Perbatasan', orbit: 'Pertahanan Orbit', vahala: 'Pertempuran Vahalaningrad' };
+const gameConfig = async db => (await db.prepare('SELECT game, reward, target, max_year FROM rfas_game_config').all()).results;
+
+async function gameStart(ctx, db, a) {
+  const id = String(a.country ?? '').trim().toUpperCase(), game = String(a.game ?? '');
+  if (!Object.hasOwn(MIN_SEC, game)) throw bad('GAME_INVALID');
+  if (!(await activeIds(ctx, db)).has(id)) throw bad('INVALID_COUNTRY');
+  const now = Date.now(), ip = await ipHash(ctx.request);
+  await db.prepare('DELETE FROM rfas_game_runs WHERE paid IS NULL AND at < ?').bind(now - 2 * 3600e3).run();
+  if ((await db.prepare('SELECT COUNT(*) n FROM rfas_game_runs WHERE ip = ? AND at > ?').bind(ip, now - 3600e3).first()).n >= 60) throw new HttpErr(429, 'TOO_MANY_REQUESTS');
+  const run = crypto.randomUUID(), year = (await weekInfo(ctx)).year;
+  await db.prepare('INSERT INTO rfas_game_runs(id, country_id, game, year, at, ip) VALUES(?,?,?,?,?,?)').bind(run, id, game, year, now, ip).run();
+  return { run, config: (await gameConfig(db)).find(c => c.game === game) };
+}
+
+async function gameFinish(ctx, db, a) {
+  const r = await db.prepare('SELECT * FROM rfas_game_runs WHERE id = ?').bind(String(a.run ?? '')).first();
+  if (!r || r.paid !== null) throw bad('RUN_INVALID');
+  const now = Date.now(), c = (await gameConfig(db)).find(x => x.game === r.game), score = Number(a.score);
+  if (now - r.at < MIN_SEC[r.game] * 1000) throw bad('TOO_FAST');
+  if (!(score >= c.target)) throw bad('TARGET_NOT_MET');
+  if (!(c.reward > 0)) throw bad('REWARD_OFF');
+  const year = (await weekInfo(ctx)).year;
+  await settleTreasury(ctx, db);
+  if (!(await db.prepare('SELECT 1 x FROM rfas_treasury WHERE country_id = ?').bind(r.country_id).first())) throw bad('TREASURY_NOT_INIT');
+  const guard = 'EXISTS(SELECT 1 FROM rfas_game_runs WHERE id = ? AND paid_at = ?)';
+  await db.batch([
+    db.prepare('UPDATE rfas_game_runs SET paid = ?, paid_at = ?, year = ? WHERE id = ? AND paid IS NULL AND (SELECT COUNT(*) FROM rfas_game_runs WHERE country_id = ? AND game = ? AND year = ? AND paid IS NOT NULL) < ?').bind(c.reward, now, year, r.id, r.country_id, r.game, year, c.max_year),
+    db.prepare('UPDATE rfas_treasury SET balance = round(balance + ?, 2), updated_at = ? WHERE country_id = ? AND ' + guard).bind(c.reward, now, r.country_id, r.id, now),
+    db.prepare("INSERT INTO rfas_treasury_log(at, country_id, kind, amount, balance_after, year, note, actor) SELECT ?, country_id, 'income', ?, balance, NULL, ?, 'mini-game' FROM rfas_treasury WHERE country_id = ? AND " + guard).bind(now, c.reward, 'Hadiah game: ' + GAME_NAME[r.game], r.country_id, r.id, now)
+  ]);
+  const done = await db.prepare('SELECT paid FROM rfas_game_runs WHERE id = ?').bind(r.id).first();
+  if (done.paid === null) throw new HttpErr(429, 'REWARD_LIMIT');
+  const cash = await db.prepare('SELECT balance FROM rfas_treasury WHERE country_id = ?').bind(r.country_id).first();
+  return { reward: done.paid, balance: cash.balance };
+}
+
+async function gameConfigSave(db, k, a) {
+  const game = String(a.game ?? ''), reward = Number(a.reward), target = Number(a.target), max = Number(a.max_year);
+  if (!Object.hasOwn(MIN_SEC, game)) throw bad('GAME_INVALID');
+  if (!(reward >= 0 && reward <= 1e6) || !Number.isInteger(target) || target < 1 || !Number.isInteger(max) || max < 0 || max > 100) throw bad('NUMBER_INVALID');
+  await db.batch([db.prepare('UPDATE rfas_game_config SET reward = ?, target = ?, max_year = ? WHERE game = ?').bind(money(reward), target, max, game),
+    await audit(db, k, 'game_config', game, { reward, target, max_year: max })]);
+  return null;
+}
+
 /* ---------- peta fungsi ---------- */
 const PUBLIC = {
+  rfas_game_config: (c, db) => gameConfig(db),
+  rfas_game_start: (c, db, a) => gameStart(c, db, a),
+  rfas_game_finish: (c, db, a) => gameFinish(c, db, a),
   rfas_loans: (c, db) => loanList(c, db),
   rfas_market: (c, db) => marketRows(db),
   rfas_public_economy: (c, db) => publicEconomy(c, db),
@@ -758,6 +810,7 @@ const PUBLIC = {
   rfas_login: (c, db, a) => login(c, db, a)
 };
 const ADMIN = {
+  rfas_game_config_save: (c, db, k, a) => gameConfigSave(db, k, a),
   rfas_loan_save: (c, db, k, a) => loanSave(c, db, k, a),
   rfas_market_save: (c, db, k, a) => marketSave(db, k, a),
   rfas_logout: async (c, db, k, a) => { await db.prepare('DELETE FROM rfas_sessions WHERE token_hash = ?').bind(await sha256hex(String(a.p_token ?? ''))).run(); return null; },
