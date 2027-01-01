@@ -751,7 +751,31 @@ async function marketSave(db, k, a) {
   }
   await db.batch([...renames, ...moves, db.prepare('INSERT INTO rfas_market(period, at, data) VALUES(?,?,?)').bind(period, Date.now(), JSON.stringify(data)),
     await audit(db, k, 'market_publish', period, { reason, before: last ? last.index : 1000, after: data.index, override: !!a.override })]);
+  data.dividend = await payDividends(ctx, db, k, period, data.companies);
   return data;
+}
+
+/* ---------- dividen saham: dibayar saat data pasar terbit ---------- */
+const divRate = F => Math.min(5, Math.max(0, 2 + 0.2 * F));   // % dari nilai saham; F = Kinerja
+async function payDividends(ctx, db, k, period, companies) {
+  await settleTreasury(ctx, db);
+  const rate = new Map(companies.map(c => [c.name, divRate(c.f[0])])), sum = new Map();
+  const rows = (await db.prepare('SELECT h.country_id id, h.company, h.qty, s.price FROM rfas_holdings h JOIN rfas_stock s ON s.name = h.company JOIN rfas_treasury t ON t.country_id = h.country_id WHERE h.qty > 0').all()).results;
+  const active = await activeIds(ctx, db);
+  for (const r of rows) if (active.has(r.id)) sum.set(r.id, (sum.get(r.id) || 0) + r.qty * r.price * (rate.get(r.company) || 0) / 100);
+  const now = Date.now(), guard = 'EXISTS(SELECT 1 FROM rfas_dividends WHERE period = ? AND country_id = ? AND at = ?)';
+  let total = 0, countries = 0;
+  for (const [id, v] of sum) {
+    const x = money(v);
+    if (!(x > 0)) continue;
+    const [ins] = await db.batch([
+      db.prepare('INSERT OR IGNORE INTO rfas_dividends(period, country_id, amount, at) VALUES(?,?,?,?)').bind(period, id, x, now),
+      db.prepare('UPDATE rfas_treasury SET balance = round(balance + ?, 2), updated_at = ? WHERE country_id = ? AND ' + guard).bind(x, now, id, period, id, now),
+      db.prepare("INSERT INTO rfas_treasury_log(at, country_id, kind, amount, balance_after, year, note, actor) SELECT ?, country_id, 'income', ?, balance, NULL, ?, ? FROM rfas_treasury WHERE country_id = ? AND " + guard).bind(now, x, 'Dividen saham periode ' + period, pretty(k), id, period, id, now)
+    ]);
+    if (ins.meta.changes) { total = money(total + x); countries++; }
+  }
+  return { total, countries };
 }
 
 /* ---------- hadiah mini game: server yang menentukan jumlah, batas, dan mengisi kas ---------- */

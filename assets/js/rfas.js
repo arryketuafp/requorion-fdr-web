@@ -219,6 +219,7 @@
     busy(b, async () => {
       const d = await api('rfas_market_save', a);
       $('#mk-out').textContent = `${publish ? 'Diterbitkan' : 'Pratinjau'}: IHSR periode ini (di luar efek transaksi susulan) ${d.index} (${d.change.toFixed(2)}%), Tael ${d.tael.total.toFixed(2)}%${d.review ? ' — ada nilai di luar batas, perlu persetujuan' : ''}`;
+      if (d.dividend) $('#mk-out').textContent += ` · Dividen ${num(d.dividend.total)} TE ke ${d.dividend.countries} negara`;
       if (publish) { const msg = $('#mk-out').textContent; await drawMarket(); drawStock(); $('#mk-out').textContent = msg; }
     });
   }

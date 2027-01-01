@@ -36,6 +36,7 @@ const GAMES = [
 ];
 
 const STOCKS = [
+ "CREATE TABLE IF NOT EXISTS rfas_dividends (period TEXT NOT NULL, country_id TEXT NOT NULL, amount REAL NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (period, country_id))",
  "CREATE TABLE IF NOT EXISTS rfas_stock (name TEXT PRIMARY KEY, price REAL NOT NULL)",
  "CREATE TABLE IF NOT EXISTS rfas_holdings (country_id TEXT NOT NULL, company TEXT NOT NULL, qty INTEGER NOT NULL CHECK (qty >= 0 AND qty <= 1000), PRIMARY KEY (country_id, company))",
  "CREATE TABLE IF NOT EXISTS rfas_trades (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, country_id TEXT NOT NULL, company TEXT NOT NULL, side TEXT NOT NULL, qty INTEGER NOT NULL, price REAL NOT NULL, total REAL NOT NULL, factor REAL NOT NULL, actor TEXT)"
