@@ -35,6 +35,12 @@ const GAMES = [
  "CREATE INDEX IF NOT EXISTS rfas_game_runs_c ON rfas_game_runs (country_id, game, year)"
 ];
 
+const STOCKS = [
+ "CREATE TABLE IF NOT EXISTS rfas_stock (name TEXT PRIMARY KEY, price REAL NOT NULL)",
+ "CREATE TABLE IF NOT EXISTS rfas_holdings (country_id TEXT NOT NULL, company TEXT NOT NULL, qty INTEGER NOT NULL CHECK (qty >= 0 AND qty <= 1000), PRIMARY KEY (country_id, company))",
+ "CREATE TABLE IF NOT EXISTS rfas_trades (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, country_id TEXT NOT NULL, company TEXT NOT NULL, side TEXT NOT NULL, qty INTEGER NOT NULL, price REAL NOT NULL, total REAL NOT NULL, factor REAL NOT NULL, actor TEXT)"
+];
+
 let done = false;
 const state = async db => (await db.prepare("SELECT (SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'rfas_settings') AS t, (SELECT COUNT(*) FROM pragma_table_info('rfas_settings') WHERE name = 'infl_mode') AS c").first());
 
@@ -44,10 +50,10 @@ export async function ensureSchema(db) {
     const s = await state(db);
     if (!s.t) return;                       // database kosong: pakai d1/schema.sql
     if (!s.c) await db.batch(STATEMENTS.map(q => db.prepare(q)));
-    await db.prepare(SAT_NOTES).run(); await db.prepare(MARKET).run(); for (const q of [...LOANS, ...GAMES]) await db.prepare(q).run();      // komentar suara kepuasan
+    await db.prepare(SAT_NOTES).run(); await db.prepare(MARKET).run(); for (const q of [...LOANS, ...GAMES, ...STOCKS]) await db.prepare(q).run();      // komentar suara kepuasan
     done = true;
   } catch (e) {
-    try { if ((await state(db)).c) { await db.prepare(SAT_NOTES).run(); await db.prepare(MARKET).run(); for (const q of [...LOANS, ...GAMES]) await db.prepare(q).run(); done = true; return; } } catch (x) { /* dicoba lagi pada permintaan berikutnya */ }
+    try { if ((await state(db)).c) { await db.prepare(SAT_NOTES).run(); await db.prepare(MARKET).run(); for (const q of [...LOANS, ...GAMES, ...STOCKS]) await db.prepare(q).run(); done = true; return; } } catch (x) { /* dicoba lagi pada permintaan berikutnya */ }
     console.error('MIGRATION_FAILED', e && e.message);
   }
 }

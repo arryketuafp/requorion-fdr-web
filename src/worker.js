@@ -729,7 +729,7 @@ async function marketSave(db, k, a) {
   try {
     const companies = lines(a.companies, 7).map(([name, wt, ...f]) => { const [F, I, S, T, P] = f.map(num), s = Engine.stock({ F, I, S, T, P }); return { name, w: num(wt), f: [F, I, S, T, P], r: s.value, review: s.review }; });
     const ren = a.renames && typeof a.renames === 'object' ? a.renames : {};
-    const ix = Engine.index(prev ? prev.index : 1000, companies);
+    const ix = Engine.index(await indexBefore(db, period), companies);
     const inp = { E: num(a.E), Q: num(a.Q), aG: num(a.aG), aS: num(a.aS) };
     const tael = Engine.tael(Engine.base(ix.value, inp.E, inp.Q), inp.aG, inp.aS);
     const currencies = lines(a.currencies, 3).map(([name, K, start]) => { const old = prev && prev.currencies.find(c => c.name === (Object.hasOwn(ren, name) ? ren[name] : name)), x = Engine.fx(old ? old.fx : num(start), tael.value, num(K)); return { name, K: num(K), start: num(start), local: x.local, fx: x.fx }; });
@@ -738,8 +738,19 @@ async function marketSave(db, k, a) {
   if (!a.publish) return data;
   if (!reason) throw bad('REASON_REQUIRED');
   if (data.review && !a.override) throw bad('NEEDS_OVERRIDE');
-  await db.batch([db.prepare('INSERT INTO rfas_market(period, at, data) VALUES(?,?,?)').bind(period, Date.now(), JSON.stringify(data)),
-    await audit(db, k, 'market_publish', period, { reason, before: prev ? prev.index : 1000, after: data.index, override: !!a.override })]);
+  const coRen = a.coRenames && typeof a.coRenames === 'object' ? a.coRenames : {};
+  const same = last && last.period === period ? last : null, moves = [], renames = [];
+  const held = (await db.prepare('SELECT DISTINCT company FROM rfas_holdings WHERE qty > 0').all()).results.map(r => r.company);
+  if (held.some(h => !data.companies.some(c => (Object.hasOwn(coRen, c.name) ? coRen[c.name] : c.name) === h))) throw bad('HOLDINGS_EXIST');
+  for (const c of data.companies) {
+    const was = Object.hasOwn(coRen, c.name) ? String(coRen[c.name]) : c.name;
+    if (was !== c.name) for (const [t, col] of [['rfas_stock', 'name'], ['rfas_holdings', 'company'], ['rfas_trades', 'company']]) renames.push(db.prepare(`UPDATE ${t} SET ${col} = ? WHERE ${col} = ?`).bind(c.name, was));
+    const before = same?.companies.find(x => x.name === was)?.r || 0;
+    moves.push(db.prepare('INSERT OR IGNORE INTO rfas_stock(name, price) VALUES(?,?)').bind(c.name, MIN_PRICE),
+      db.prepare('UPDATE rfas_stock SET price = max(?, round(price * ?, 2)) WHERE name = ?').bind(MIN_PRICE, (1 + c.r / 100) / (1 + before / 100), c.name));
+  }
+  await db.batch([...renames, ...moves, db.prepare('INSERT INTO rfas_market(period, at, data) VALUES(?,?,?)').bind(period, Date.now(), JSON.stringify(data)),
+    await audit(db, k, 'market_publish', period, { reason, before: last ? last.index : 1000, after: data.index, override: !!a.override })]);
   return data;
 }
 
@@ -791,11 +802,82 @@ async function gameConfigSave(db, k, a) {
   return null;
 }
 
+/* ---------- jual beli saham (diproses admin) ---------- */
+const MIN_PRICE = 20, MAX_LOT = 1000, FEE = 0.01;
+/* peristiwa IHSR berurutan: tiap periode dipakai revisi terbarunya pada waktu terbit pertama; tiap transaksi mengalikan indeks */
+async function marketEvents(db) {
+  const rows = await marketRows(db);
+  const first = new Map((await db.prepare('SELECT period, MIN(at) at FROM rfas_market GROUP BY period').all()).results.map(r => [r.period, r.at]));
+  const trades = (await db.prepare('SELECT at, factor FROM rfas_trades ORDER BY id').all()).results;
+  const ev = [...rows.map(r => ({ at: first.get(r.period), pub: 1 + r.change / 100 })), ...trades].sort((a, b) => a.at - b.at);
+  let v = 1000;
+  return ev.map(x => { v = money(v * (x.pub ?? x.factor)); return { at: x.at, v }; });
+}
+async function indexBefore(db, period) { // nilai indeks tepat sebelum periode ini pertama kali terbit
+  const f = await db.prepare('SELECT MIN(at) at FROM rfas_market WHERE period = ?').bind(period).first();
+  const ev = (await marketEvents(db)).filter(x => f.at === null || x.at < f.at);
+  return ev.length ? ev.at(-1).v : 1000;
+}
+const companiesNow = async db => (await marketRows(db)).at(-1)?.companies || [];
+
+async function stockState(ctx, db) {
+  const names = new Map((await registry(ctx, db)).list.map(s => [s.id, s.name]));
+  const prices = new Map((await db.prepare('SELECT name, price FROM rfas_stock').all()).results.map(r => [r.name, r.price]));
+  const named = q => q.results.map(({ country_id, ...r }) => ({ country_id, country: names.get(country_id) || country_id, ...r }));
+  return {
+    chart: await marketEvents(db),
+    stocks: (await companiesNow(db)).map(c => ({ name: c.name, price: prices.get(c.name) ?? MIN_PRICE })),
+    holdings: named(await db.prepare('SELECT country_id, company, qty FROM rfas_holdings WHERE qty > 0 ORDER BY company, qty DESC').all()),
+    trades: named(await db.prepare('SELECT country_id, at, company, side, qty, price, total FROM rfas_trades ORDER BY id DESC LIMIT 50').all())
+  };
+}
+
+async function priceSave(db, k, a) {
+  const name = String(a.company ?? ''), price = money(Number(a.price));
+  if (!(await companiesNow(db)).some(c => c.name === name)) throw bad('COMPANY_INVALID');
+  if (!(price >= MIN_PRICE && price <= 1e9)) throw bad('PRICE_MIN');
+  await db.batch([db.prepare('INSERT INTO rfas_stock(name, price) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET price = excluded.price').bind(name, price), await audit(db, k, 'stock_price', name, { price })]);
+  return null;
+}
+
+async function trade(ctx, db, k, a) {
+  const id = String(a.country ?? '').trim().toUpperCase(), name = String(a.company ?? ''), side = a.side === 'sell' ? 'sell' : 'buy', qty = Number(a.qty);
+  if (!(await activeIds(ctx, db)).has(id)) throw bad('INVALID_COUNTRY');
+  const co = (await companiesNow(db)).find(c => c.name === name);
+  if (!co) throw bad('COMPANY_INVALID');
+  if (!Number.isInteger(qty) || qty < 1 || qty > MAX_LOT) throw bad('QTY_INVALID');
+  await settleTreasury(ctx, db);
+  const cash = await db.prepare('SELECT balance FROM rfas_treasury WHERE country_id = ?').bind(id).first();
+  if (!cash) throw bad('TREASURY_NOT_INIT');
+  const held = (await db.prepare('SELECT qty FROM rfas_holdings WHERE country_id = ? AND company = ?').bind(id, name).first())?.qty || 0;
+  const next = side === 'buy' ? held + qty : held - qty;
+  if (next > MAX_LOT) throw bad('LOT_LIMIT');
+  if (next < 0) throw bad('NOT_ENOUGH_SHARES');
+  /* 100 lembar menggeser harga 1%; transaksi dieksekusi di harga tengah agar tidak bisa untung dari memompa harga sendiri */
+  const old = (await db.prepare('SELECT price FROM rfas_stock WHERE name = ?').bind(name).first())?.price ?? MIN_PRICE;
+  const move = (side === 'buy' ? 1 : -1) * qty / 10000, price = Math.max(MIN_PRICE, money(old * (1 + move))), exec = money((old + price) / 2);
+  const total = money(exec * qty * (side === 'buy' ? 1 + FEE : 1 - FEE)), delta = side === 'buy' ? -total : total;
+  if (cash.balance + delta < 0) throw bad('INSUFFICIENT_FUNDS');
+  const factor = 1 + (co.w / 100) * (price / old - 1), now = Date.now();
+  const out = { side, qty, company: name, exec, total, price, held: next, balance: money(cash.balance + delta) };
+  if (!a.publish) return out;
+  await db.batch([
+    db.prepare('UPDATE rfas_treasury SET balance = round(balance + ?, 2), updated_at = ? WHERE country_id = ?').bind(delta, now, id),
+    db.prepare('INSERT INTO rfas_treasury_log(at, country_id, kind, amount, balance_after, year, note, actor) SELECT ?, country_id, ?, ?, balance, NULL, ?, ? FROM rfas_treasury WHERE country_id = ?').bind(now, side === 'buy' ? 'spend' : 'income', total, (side === 'buy' ? 'Beli ' : 'Jual ') + qty + ' lembar ' + name, pretty(k), id),
+    db.prepare('INSERT INTO rfas_holdings(country_id, company, qty) VALUES(?,?,?) ON CONFLICT(country_id, company) DO UPDATE SET qty = excluded.qty').bind(id, name, next),
+    db.prepare('INSERT INTO rfas_stock(name, price) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET price = excluded.price').bind(name, price),
+    db.prepare('INSERT INTO rfas_trades(at, country_id, company, side, qty, price, total, factor, actor) VALUES(?,?,?,?,?,?,?,?,?)').bind(now, id, name, side, qty, exec, total, factor, pretty(k)),
+    await audit(db, k, 'stock_trade', id, out)
+  ]);
+  return out;
+}
+
 /* ---------- peta fungsi ---------- */
 const PUBLIC = {
   rfas_game_config: (c, db) => gameConfig(db),
   rfas_game_start: (c, db, a) => gameStart(c, db, a),
   rfas_game_finish: (c, db, a) => gameFinish(c, db, a),
+  rfas_stock_state: (c, db) => stockState(c, db),
   rfas_loans: (c, db) => loanList(c, db),
   rfas_market: (c, db) => marketRows(db),
   rfas_public_economy: (c, db) => publicEconomy(c, db),
@@ -811,6 +893,8 @@ const PUBLIC = {
 };
 const ADMIN = {
   rfas_game_config_save: (c, db, k, a) => gameConfigSave(db, k, a),
+  rfas_stock_price: (c, db, k, a) => priceSave(db, k, a),
+  rfas_stock_trade: (c, db, k, a) => trade(c, db, k, a),
   rfas_loan_save: (c, db, k, a) => loanSave(c, db, k, a),
   rfas_market_save: (c, db, k, a) => marketSave(db, k, a),
   rfas_logout: async (c, db, k, a) => { await db.prepare('DELETE FROM rfas_sessions WHERE token_hash = ?').bind(await sha256hex(String(a.p_token ?? ''))).run(); return null; },

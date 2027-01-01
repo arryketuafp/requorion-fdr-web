@@ -32,7 +32,7 @@
     t.innerHTML = `<div class="${type === 'err' ? 'err' : ''}">${e(msg)}</div>`;
     clearTimeout(toast.t); toast.t = setTimeout(() => { t.innerHTML = ''; }, 4200);
   }
-  const ERR = { ID_EXISTS: 'ID itu sudah dipakai negara lain.', ID_REMOVED: 'ID itu milik negara yang sudah dihapus. Pakai tombol Pulihkan.', NAME_EXISTS: 'Nama negara itu sudah ada di divisi yang sama.',
+  const ERR = { HOLDINGS_EXIST: 'Perusahaan yang sahamnya masih dimiliki negara tidak bisa dihapus.', TREASURY_NOT_INIT: 'Kas negara belum diatur.', NOT_ENOUGH_SHARES: 'Saham yang dimiliki tidak cukup.', LOT_LIMIT: 'Melebihi batas 1.000 lembar per perusahaan.', PRICE_MIN: 'Harga minimal 20 TE.', ID_EXISTS: 'ID itu sudah dipakai negara lain.', ID_REMOVED: 'ID itu milik negara yang sudah dihapus. Pakai tombol Pulihkan.', NAME_EXISTS: 'Nama negara itu sudah ada di divisi yang sama.',
     INVALID_ID: 'Format ID harus RQ-XXX-0000.', INVALID_ID_DIVISION: 'Angka pertama pada ID harus 1 (Alnitak), 2 (Alnilam), atau 3 (Mintaka).', INVALID_NAME: 'Nama negara wajib diisi (maks. 120 huruf).',
     INVALID_KIND: 'Pilih kategori foto.', INVALID_WTYPE: 'Pilih jenis poster (Federasi atau Negara Anggota).', INVALID_IMAGE: 'Berkas bukan gambar JPG, PNG, atau WebP yang valid.', FILE_TOO_LARGE: 'Foto masih terlalu besar setelah dikompres.', MEDIA_LIMIT: 'Batas jumlah foto tercapai.', MEDIA_NOT_FOUND: 'Foto tidak ditemukan.', INVALID_YEAR: 'Tahun tidak valid.',
     INVALID_LEADER: 'Nama pemimpin wajib diisi.', INVALID_RACE: 'Ras wajib diisi.', INVALID_POPULATION: 'Populasi harus bilangan bulat positif.', POPULATION_TOO_LOW: 'Populasi terlalu kecil (lebih kecil dari pertumbuhan tahun berjalan).',
@@ -85,7 +85,7 @@
   }
   function drawView() {
     const v = $('#view'); if (!v) return;
-    if (S.view === 'eco') { v.innerHTML = ecoView(); drawAssess(); drawTreasury(); warnInfl(); drawSatNotes(); drawMarket(); drawGames(); drawLoan(); } else if (S.view === 'news') { v.innerHTML = newsView(); drawNewsList(); } else if (S.view === 'country') { v.innerHTML = countryView(); drawCountryList(); fillCountryForm(); } else { v.innerHTML = photoView(); drawQueue(); drawLibrary(); syncKind(); }
+    if (S.view === 'eco') { v.innerHTML = ecoView(); drawAssess(); drawTreasury(); warnInfl(); drawSatNotes(); drawMarket(); drawGames(); drawStock(); drawLoan(); } else if (S.view === 'news') { v.innerHTML = newsView(); drawNewsList(); } else if (S.view === 'country') { v.innerHTML = countryView(); drawCountryList(); fillCountryForm(); } else { v.innerHTML = photoView(); drawQueue(); drawLibrary(); syncKind(); }
     if (window.fxScan) fxScan();
   }
 
@@ -161,6 +161,7 @@
       <div class="adm-scroll tall" data-lenis-prevent><table class="adm-table"><thead><tr><th>Negara</th>${IND.map(k => `<th>${e(INDN[k])}</th>`).join('')}<th>Catatan</th><th>Hasil</th><th></th></tr></thead><tbody id="tbl"></tbody></table></div>${moreBtn('eco')}</section>
       <section class="adm-panel"><h3>Hadiah mini game</h3><div id="gm"></div></section>
       <section class="adm-panel"><h3>IHSR dan Tael (bulanan)</h3><div id="mk"></div></section>
+      <section class="adm-panel"><h3>Jual beli saham</h3><div id="sx"></div></section>
       <section class="adm-panel"><h3>Dana Pinjaman Federasi</h3><div id="ln"></div></section>
       <section class="adm-panel"><h3>Komentar Indeks Kepuasan (minggu ini)</h3><div id="satc"></div></section>`;
   }
@@ -169,7 +170,7 @@
   const SCEN = [['Stabil', [0, 0, 0, 0]], ['Menguat', [3, -1, 0, 0]], ['Melemah', [-3, 2, 0, 0]], ['Krisis', [-5, 4, 0, 0]]];
   const cell = (k, v, label, extra) => `<input data-k="${k}" value="${e(String(v))}" aria-label="${label}" ${extra || 'inputmode="decimal"'} style="width:100%;min-width:${k === 'name' ? 150 : 68}px">`;
   const delBtn = '<button type="button" class="adm-btn danger sm" data-act="mk-del">Hapus</button>';
-  const coRow = c => `<tr data-co><td>${cell('name', c.name || '', 'Nama perusahaan', 'maxlength="60"')}</td><td>${cell('w', c.w ?? 0, 'Bobot')}</td>
+  const coRow = c => `<tr data-co data-old="${e(c.name || '')}"><td>${cell('name', c.name || '', 'Nama perusahaan', 'maxlength="60"')}</td><td>${cell('w', c.w ?? 0, 'Bobot')}</td>
     <td><select data-cond aria-label="Isi cepat kondisi"><option value="">Manual</option>${COND_V.map(([n, v]) => `<option value="${v}">${n}</option>`).join('')}</select></td>
     ${FAC.map((n, i) => `<td>${cell('f' + i, c.f ? c.f[i] : 0, n)}</td>`).join('')}<td>${delBtn}</td></tr>`;
   const cuRow = c => `<tr data-cu data-old="${e(c.name || '')}"><td>${cell('name', c.name || '', 'Nama mata uang', 'maxlength="40"')}</td><td>${cell('K', c.K ?? 0.5, 'Koefisien')}</td>
@@ -206,18 +207,19 @@
     weightSum();
   }
   function sendMarket(b, publish) {
-    const a = { publish, override: $('#mk-override').checked, renames: {} };
+    const a = { publish, override: $('#mk-override').checked, renames: {}, coRenames: {} };
     ['period', 'E', 'Q', 'aG', 'aS', 'reason'].forEach(k => { a[k] = $('#mk-' + k).value; });
     const val = (tr, k) => tr.querySelector(`[data-k="${k}"]`).value.replace(/[|\n]/g, ' ').trim();
     const cos = [...document.querySelectorAll('#mk-co tr')], cus = [...document.querySelectorAll('#mk-cu tr')];
     if ([...cos, ...cus].some(tr => !val(tr, 'name'))) return toast('Nama perusahaan dan mata uang tidak boleh kosong.', 'err');
     for (const list of [cos, cus]) { const n = list.map(tr => val(tr, 'name')); if (new Set(n).size !== n.length) return toast('Ada nama yang sama.', 'err'); }
+    cos.forEach(tr => { const n = val(tr, 'name'); if (tr.dataset.old && tr.dataset.old !== n) a.coRenames[n] = tr.dataset.old; });
     a.companies = cos.map(tr => ['name', 'w', 'f0', 'f1', 'f2', 'f3', 'f4'].map(k => val(tr, k)).join('|')).join('\n');
-    a.currencies = cus.map(tr => { const n = val(tr, 'name'); if (tr.dataset.old && tr.dataset.old !== n) a.renames[n] = tr.dataset.old; return [n, val(tr, 'K'), val(tr, 'start')].join('|'); }).join('\n');
+    a.currencies = cus.map(tr => { const n = val(tr, 'name'); if (tr.dataset.old && tr.dataset.old !== n) a.renames[n] = tr.dataset.old; let s = val(tr, 'start'); if (!tr.dataset.old) s = String(parseAmount(s)); return [n, val(tr, 'K'), s].join('|'); }).join('\n');
     busy(b, async () => {
       const d = await api('rfas_market_save', a);
-      $('#mk-out').textContent = `${publish ? 'Diterbitkan' : 'Pratinjau'}: IHSR ${d.index} (${d.change.toFixed(2)}%), Tael ${d.tael.total.toFixed(2)}%${d.review ? ' — ada nilai di luar batas, perlu persetujuan' : ''}`;
-      if (publish) { const msg = $('#mk-out').textContent; await drawMarket(); $('#mk-out').textContent = msg; }
+      $('#mk-out').textContent = `${publish ? 'Diterbitkan' : 'Pratinjau'}: IHSR periode ini (di luar efek transaksi susulan) ${d.index} (${d.change.toFixed(2)}%), Tael ${d.tael.total.toFixed(2)}%${d.review ? ' — ada nilai di luar batas, perlu persetujuan' : ''}`;
+      if (publish) { const msg = $('#mk-out').textContent; await drawMarket(); drawStock(); $('#mk-out').textContent = msg; }
     });
   }
   const GNAME = { quiz: ['Kuis Requorion', 'Jawaban benar minimal (dari 10)'], patrol: ['Patroli Perbatasan', 'Skor minimal'], orbit: ['Pertahanan Orbit', 'Gelombang minimal'], vahala: ['Pertempuran Vahalaningrad', 'Menang (biarkan 1)'] };
@@ -226,6 +228,31 @@
     if (!list) { box.innerHTML = '<p class="muted">Pengaturan hadiah belum bisa dimuat.</p>'; return; }
     box.innerHTML = `<p class="hint">Hadiah masuk kas negara secara otomatis. Negara harus sudah punya kas awal. Isi hadiah 0 untuk mematikan.</p>
       <div class="adm-scroll" data-lenis-prevent><table class="adm-table"><thead><tr><th>Game</th><th>Syarat</th><th>Hadiah (TE)</th><th>Maks. per negara per tahun RP</th><th></th></tr></thead><tbody>${list.filter(c => GNAME[c.game]).map(c => `<tr data-game="${e(c.game)}"><td><b>${GNAME[c.game][0]}</b></td><td><small>${GNAME[c.game][1]}</small>${cell('target', c.target, 'Syarat')}</td><td>${cell('reward', c.reward, 'Hadiah')}</td><td>${cell('max_year', c.max_year, 'Batas')}</td><td><button type="button" class="adm-btn sm" data-act="gm-save">Simpan</button></td></tr>`).join('')}</tbody></table></div>`;
+  }
+  async function drawStock() {
+    const s = await Rfas.rpc('rfas_stock_state', {}, 6000).catch(() => null), box = $('#sx'); if (!box) return;
+    if (!s) { box.innerHTML = '<p class="muted">Data saham belum bisa dimuat.</p>'; return; }
+    if (!s.stocks.length) { box.innerHTML = '<p class="muted">Terbitkan data IHSR dulu agar ada perusahaan.</p>'; return; }
+    const opt = (v, t) => `<option value="${e(v)}">${e(t)}</option>`;
+    box.innerHTML = `<p class="hint">Harga minimal 20 TE. Tiap negara maksimal 1.000 lembar per perusahaan. Biaya 1%. Tiap 100 lembar menggeser harga 1% dan ikut menggerakkan IHSR sesuai bobot.</p>
+      <div class="adm-scroll" data-lenis-prevent><table class="adm-table"><thead><tr><th>Perusahaan</th><th>Harga per lembar (TE)</th><th></th></tr></thead><tbody>${s.stocks.map(x => `<tr data-sn="${e(x.name)}"><td><b>${e(x.name)}</b></td><td>${cell('price', x.price, 'Harga')}</td><td><button type="button" class="adm-btn ghost sm" data-act="sx-price">Simpan harga</button></td></tr>`).join('')}</tbody></table></div>
+      <h4>Transaksi</h4><div class="adm-row">
+        <label>Negara<select id="sx-country">${S.states.slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => opt(c.id, c.name)).join('')}</select></label>
+        <label>Perusahaan<select id="sx-company">${s.stocks.map(x => opt(x.name, x.name)).join('')}</select></label>
+        <label>Jenis<select id="sx-side">${opt('buy', 'Beli')}${opt('sell', 'Jual')}</select></label>
+        <label>Lembar (1–1000)<input id="sx-qty" inputmode="numeric"></label></div>
+      <div class="adm-row"><button type="button" class="adm-btn ghost" data-act="sx-prev">Pratinjau</button><button type="button" class="adm-btn" data-act="sx-go">Proses</button></div><p id="sx-out" role="status"></p>
+      <h4>Pemegang saham</h4><div class="adm-scroll" data-lenis-prevent><table class="adm-table"><thead><tr><th>Negara</th><th>Perusahaan</th><th>Lembar</th></tr></thead><tbody>${s.holdings.map(h => `<tr><td>${e(h.country)}</td><td>${e(h.company)}</td><td>${num(h.qty)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">Belum ada.</td></tr>'}</tbody></table></div>`;
+  }
+  function sendTrade(b, publish) {
+    const a = { publish, country: $('#sx-country').value, company: $('#sx-company').value, side: $('#sx-side').value, qty: parseAmount($('#sx-qty').value) };
+    if (!Number.isInteger(a.qty) || a.qty < 1 || a.qty > 1000) return toast('Jumlah lembar harus 1–1000.', 'err');
+    busy(b, async () => {
+      const d = await api('rfas_stock_trade', a);
+      const msg = `${publish ? 'Selesai' : 'Pratinjau'}: ${d.side === 'buy' ? 'beli' : 'jual'} ${num(d.qty)} lembar @ ${num(d.exec)}, ${d.side === 'buy' ? 'bayar' : 'terima'} ${num(d.total)} TE. Harga jadi ${num(d.price)}, saldo kas ${num(d.balance)}.`;
+      if (publish) { await loadAll(); drawTreasury(); await drawStock(); }
+      $('#sx-out').textContent = msg;
+    });
   }
   function drawLoan() {
     const box = $('#ln'); if (!box) return;
@@ -557,6 +584,8 @@
       ['target', 'reward', 'max_year'].forEach(k => { a[k] = Number(tr.querySelector(`[data-k=${k}]`).value.replace(',', '.')); });
       await api('rfas_game_config_save', a); toast('Hadiah ' + GNAME[a.game][0] + ' disimpan.');
     }),
+    'sx-prev': b => sendTrade(b, false), 'sx-go': b => { if (confirm('Proses transaksi ini? Kas negara langsung berubah.')) sendTrade(b, true); },
+    'sx-price': b => busy(b, async () => { const tr = b.closest('tr'); await api('rfas_stock_price', { company: tr.dataset.sn, price: parseAmount(tr.querySelector('[data-k=price]').value) }); await drawStock(); toast('Harga disimpan.'); }),
     'ln-prev': b => sendLoan(b, false), 'ln-pub': b => { if (confirm('Cairkan pinjaman ini ke kas negara?')) sendLoan(b, true); },
     'mk-prev': b => sendMarket(b, false), 'mk-pub': b => { if (confirm('Terbitkan data pasar periode ini?')) sendMarket(b, true); },
     'sc-del': b => { if (!confirm('Hapus komentar ini? Suaranya tetap dihitung.')) return; busy(b, async () => { await api('rfas_satnote_delete', { p_week: Number(b.dataset.week), p_id: b.dataset.id }); await drawSatNotes(); toast('Komentar dihapus.'); }); },

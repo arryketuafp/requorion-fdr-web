@@ -37,7 +37,7 @@ input,select,textarea{border-radius:14px!important;background-color:rgba(7,11,30
 .mk-top>div{background:var(--gl-in);border:1px solid var(--edge);border-radius:18px;padding:14px}
 .mk-top b{display:block;font-size:1.7rem;font-weight:500;font-variant-numeric:tabular-nums}
 #market table{width:100%;border-collapse:collapse;text-align:left}#market td{padding:.45rem .2rem;border-bottom:1px solid var(--edge)}#market td+td{text-align:right}
-#market svg{width:100%;height:90px}.up{color:#6fe0a8}.down{color:#ff8a8a}
+#market svg{width:100%;height:90px}#market svg.ihsr{height:auto;margin:.5rem 0}.up{color:#6fe0a8}.down{color:#ff8a8a}
 /* gambar kekaisaran + taman satu lembaran */
 #rumah>section{width:auto;margin:0;padding:0}#rumah{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;align-items:start}
 @media(min-width:800px){#rumah{grid-template-columns:repeat(2,minmax(0,1fr))}}
