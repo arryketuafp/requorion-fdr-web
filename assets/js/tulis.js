@@ -13,7 +13,7 @@
     const d = await rpc('rfas_member_news', { code });
     sessionStorage.setItem('rqn', code);
     $('#login').hidden = true; $('#desk').hidden = false; $('#who').textContent = 'Menulis sebagai ' + d.name;
-    const keep = $('#country').value;
+    const keep = $('#country').value || new URLSearchParams(location.search).get('c') || '';
     $('#country').innerHTML = '<option value="">Tanpa negara</option>' + d.countries.map(c => `<option>${esc(c)}</option>`).join('');
     $('#country').value = keep;
     $('#list').innerHTML = d.news.map(n => `<article><small>${esc([n.country, n.date_label, n.author].filter(Boolean).join(' · '))}</small><h4>${esc(n.title_id)}</h4><details><summary>Baca</summary><p class="body">${esc(n.body_id)}</p></details></article>`).join('') || '<p class="muted">Belum ada berita.</p>';
