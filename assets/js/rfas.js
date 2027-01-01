@@ -219,7 +219,6 @@
     busy(b, async () => {
       const d = await api('rfas_market_save', a);
       $('#mk-out').textContent = `${publish ? 'Diterbitkan' : 'Pratinjau'}: IHSR periode ini (di luar efek transaksi susulan) ${d.index} (${d.change.toFixed(2)}%), Tael ${d.tael.total.toFixed(2)}%${d.review ? ' — ada nilai di luar batas, perlu persetujuan' : ''}`;
-      if (d.dividend) $('#mk-out').textContent += ` · Dividen ${num(d.dividend.total)} TE ke ${d.dividend.countries} negara`;
       if (publish) { const msg = $('#mk-out').textContent; await drawMarket(); drawStock(); $('#mk-out').textContent = msg; }
     });
   }
@@ -309,6 +308,7 @@
       <div id="ed-id" class="adm-form">${L('id', 'Tulis isi berita. *teks tebal*  `kode`  — baris baru dipertahankan.')}</div>
       <div id="ed-en" class="adm-form" hidden>${L('en', 'Optional. If empty, English readers see the Indonesian text.')}</div>
       <div class="adm-row"><button class="adm-btn" type="submit">Terbitkan sekarang</button><span class="hint">Berita langsung tampil di Newsroom dan halaman negara terkait.</span></div></form></section>
+      <section class="adm-panel"><h3>Kode anggota penulis</h3><p class="hint">Anggota menulis di <b>pages/tulis.html</b>. Mereka hanya bisa menambah dan membaca berita.</p><div class="adm-row"><label>Nama anggota<input id="mb-name" maxlength="60"></label><button type="button" class="adm-btn" data-act="mb-add">Buat kode</button></div><p id="mb-code" role="status"></p><div id="mb-list"></div></section>
       <section class="adm-panel"><h3>Berita dari dashboard</h3>
       <div class="adm-row" style="margin-bottom:.8rem"><input data-flt="fN.q" placeholder="Cari judul / negara…" value="${e(S.fN.q)}" style="max-width:260px">
       <select data-flt="fN.c" style="max-width:220px"><option value="">Semua kategori</option>${Object.keys(S.ncats).map(k => `<option value="${k}"${S.fN.c === k ? ' selected' : ''}>${e(catLabel(k))}</option>`).join('')}</select></div>
@@ -336,7 +336,13 @@
     }).join('')}</tbody></table></div>`;
     cl.innerHTML = `<div class="adm-scroll"><table class="adm-table"><thead><tr><th>Waktu</th><th>Negara</th><th>Komentar</th><th>Berita</th><th></th></tr></thead><tbody>${S.comments.map(c => `<tr data-cid2="${c.id}"><td>${e(new Date(c.at).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</td><td>${e(c.country)}</td><td>${e(c.text)}</td><td>${e(c.news_title)}</td><td><button class="adm-btn danger sm" data-act="cm-del">Hapus</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Belum ada komentar.</td></tr>'}</tbody></table></div>`;
   }
+  async function drawMembers() {
+    const list = await api('rfas_member_code_list', {}).catch(() => null), box = $('#mb-list'); if (!box) return;
+    if (!list) { box.innerHTML = '<p class="muted">Daftar kode belum bisa dimuat.</p>'; return; }
+    box.innerHTML = `<div class="adm-scroll" data-lenis-prevent><table class="adm-table"><thead><tr><th>Anggota</th><th></th></tr></thead><tbody>${list.map(m => `<tr data-mb="${e(m.id)}"><td>${e(m.name)}</td><td><button type="button" class="adm-btn danger sm" data-act="mb-del">Cabut</button></td></tr>`).join('') || '<tr><td colspan="2" class="muted">Belum ada kode.</td></tr>'}</tbody></table></div>`;
+  }
   function drawNewsList() {
+    if ($('#mb-list') && !$('#mb-list').firstChild) drawMembers();
     drawExtraNews(); syncNewsCat();
     const host = $('#nlist'); if (!host) return;
     const f = S.fN, q = f.q;
@@ -587,6 +593,13 @@
     }),
     'sx-prev': b => sendTrade(b, false), 'sx-go': b => { if (confirm('Proses transaksi ini? Kas negara langsung berubah.')) sendTrade(b, true); },
     'sx-price': b => busy(b, async () => { const tr = b.closest('tr'); await api('rfas_stock_price', { company: tr.dataset.sn, price: parseAmount(tr.querySelector('[data-k=price]').value) }); await drawStock(); toast('Harga disimpan.'); }),
+    'mb-add': b => busy(b, async () => {
+      const name = $('#mb-name').value.trim(); if (!name) return toast('Isi nama anggota.', 'err');
+      const d = await api('rfas_member_code_add', { name });
+      $('#mb-code').textContent = `Kode untuk ${name}: ${d.code} — salin sekarang, kode hanya ditampilkan sekali. Kirim lewat chat pribadi.`;
+      $('#mb-name').value = ''; await drawMembers();
+    }),
+    'mb-del': b => busy(b, async () => { if (!confirm('Cabut kode ini? Anggota tidak bisa menulis lagi.')) return; await api('rfas_member_code_revoke', { id: b.closest('tr').dataset.mb }); await drawMembers(); }),
     'ln-prev': b => sendLoan(b, false), 'ln-pub': b => { if (confirm('Cairkan pinjaman ini ke kas negara?')) sendLoan(b, true); },
     'mk-prev': b => sendMarket(b, false), 'mk-pub': b => { if (confirm('Terbitkan data pasar periode ini?')) sendMarket(b, true); },
     'sc-del': b => { if (!confirm('Hapus komentar ini? Suaranya tetap dihitung.')) return; busy(b, async () => { await api('rfas_satnote_delete', { p_week: Number(b.dataset.week), p_id: b.dataset.id }); await drawSatNotes(); toast('Komentar dihapus.'); }); },

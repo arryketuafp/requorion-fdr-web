@@ -751,31 +751,7 @@ async function marketSave(db, k, a) {
   }
   await db.batch([...renames, ...moves, db.prepare('INSERT INTO rfas_market(period, at, data) VALUES(?,?,?)').bind(period, Date.now(), JSON.stringify(data)),
     await audit(db, k, 'market_publish', period, { reason, before: last ? last.index : 1000, after: data.index, override: !!a.override })]);
-  data.dividend = await payDividends(ctx, db, k, period, data.companies);
   return data;
-}
-
-/* ---------- dividen saham: dibayar saat data pasar terbit ---------- */
-const divRate = F => Math.min(5, Math.max(0, 2 + 0.2 * F));   // % dari nilai saham; F = Kinerja
-async function payDividends(ctx, db, k, period, companies) {
-  await settleTreasury(ctx, db);
-  const rate = new Map(companies.map(c => [c.name, divRate(c.f[0])])), sum = new Map();
-  const rows = (await db.prepare('SELECT h.country_id id, h.company, h.qty, s.price FROM rfas_holdings h JOIN rfas_stock s ON s.name = h.company JOIN rfas_treasury t ON t.country_id = h.country_id WHERE h.qty > 0').all()).results;
-  const active = await activeIds(ctx, db);
-  for (const r of rows) if (active.has(r.id)) sum.set(r.id, (sum.get(r.id) || 0) + r.qty * r.price * (rate.get(r.company) || 0) / 100);
-  const now = Date.now(), guard = 'EXISTS(SELECT 1 FROM rfas_dividends WHERE period = ? AND country_id = ? AND at = ?)';
-  let total = 0, countries = 0;
-  for (const [id, v] of sum) {
-    const x = money(v);
-    if (!(x > 0)) continue;
-    const [ins] = await db.batch([
-      db.prepare('INSERT OR IGNORE INTO rfas_dividends(period, country_id, amount, at) VALUES(?,?,?,?)').bind(period, id, x, now),
-      db.prepare('UPDATE rfas_treasury SET balance = round(balance + ?, 2), updated_at = ? WHERE country_id = ? AND ' + guard).bind(x, now, id, period, id, now),
-      db.prepare("INSERT INTO rfas_treasury_log(at, country_id, kind, amount, balance_after, year, note, actor) SELECT ?, country_id, 'income', ?, balance, NULL, ?, ? FROM rfas_treasury WHERE country_id = ? AND " + guard).bind(now, x, 'Dividen saham periode ' + period, pretty(k), id, period, id, now)
-    ]);
-    if (ins.meta.changes) { total = money(total + x); countries++; }
-  }
-  return { total, countries };
 }
 
 /* ---------- hadiah mini game: server yang menentukan jumlah, batas, dan mengisi kas ---------- */
@@ -899,12 +875,61 @@ async function trade(ctx, db, k, a) {
   return out;
 }
 
+/* ---------- berita dari anggota: kode pribadi, hanya bisa menambah dan membaca; hapus tetap milik admin ---------- */
+async function memberAuth(ctx, db, code) {
+  const ip = await ipHash(ctx.request), now = Date.now();
+  await db.prepare('DELETE FROM rfas_ratelimit WHERE at < ?').bind(now - 2 * 3600e3).run();
+  if ((await db.prepare("SELECT COUNT(*) n FROM rfas_ratelimit WHERE kind = 'code_fail' AND ip_hash = ? AND at > ?").bind(ip, now - 15 * 60e3).first()).n >= 8) throw new HttpErr(429, 'TOO_MANY_REQUESTS');
+  const m = await db.prepare('SELECT code_hash, name FROM rfas_member_codes WHERE code_hash = ? AND active = 1').bind(await sha256hex(norm(code))).first();
+  if (!m) { await db.prepare("INSERT INTO rfas_ratelimit(kind, ip_hash, at) VALUES('code_fail', ?, ?)").bind(ip, now).run(); throw new HttpErr(403, 'CODE_INVALID'); }
+  return m;
+}
+
+async function memberNews(ctx, db, a) {
+  const m = await memberAuth(ctx, db, a.code);
+  const news = (await db.prepare("SELECT cat, country, date_label, title_id, body_id, author FROM rfas_news WHERE status = 'published' ORDER BY COALESCE(published_at, created_at) DESC LIMIT 60").all()).results;
+  return { name: m.name, news, countries: (await registry(ctx, db)).list.filter(s => s.status === 'active').map(s => s.name).sort() };
+}
+
+async function memberNewsAdd(ctx, db, a) {
+  const m = await memberAuth(ctx, db, a.code), now = Date.now();
+  const title = str(String(a.title ?? '').trim(), 300), body = str(String(a.body ?? '').trim(), 8000), country = str(a.country, 120);
+  if (!title) throw bad('TITLE_REQUIRED');
+  if (!body) throw bad('BODY_REQUIRED');
+  if (!CATS.includes(a.cat)) throw bad('INVALID_CATEGORY');
+  if (country && !(await registry(ctx, db)).list.some(s => s.name === country)) throw bad('INVALID_COUNTRY');
+  const by = 'member:' + m.code_hash.slice(0, 12);
+  if ((await db.prepare('SELECT COUNT(*) n FROM rfas_news WHERE created_by = ? AND created_at > ?').bind(by, now - 864e5).first()).n >= 10) throw new HttpErr(429, 'DAILY_LIMIT');
+  if (await db.prepare('SELECT 1 x FROM rfas_news WHERE title_id = ? AND body_id = ?').bind(title, body).first()) throw new HttpErr(409, 'DUPLICATE');
+  const date = new Date(now).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'long', year: 'numeric' });
+  const id = crypto.randomUUID();
+  await db.prepare("INSERT INTO rfas_news(id, status, featured, cat, country, date_label, title_id, body_id, author, created_at, updated_at, published_at, created_by, updated_by) VALUES(?,'published',0,?,?,?,?,?,?,?,?,?,?,?)")
+    .bind(id, a.cat, country, date, title, body, m.name, now, now, now, by, by).run();
+  return { id };
+}
+
+async function memberCodeAdd(db, k, a) {
+  const name = str(String(a.name ?? '').trim(), 60);
+  if (!name) throw bad('NAME_REQUIRED');
+  const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const code = 'RQN-' + [...crypto.getRandomValues(new Uint8Array(8))].map(b => abc[b % 32]).join('');
+  await db.batch([db.prepare('INSERT INTO rfas_member_codes(code_hash, name, created_at) VALUES(?,?,?)').bind(await sha256hex(code), name, Date.now()), await audit(db, k, 'member_code_add', name)]);
+  return { code };
+}
+const memberCodeList = async db => (await db.prepare('SELECT code_hash id, name, created_at FROM rfas_member_codes WHERE active = 1 ORDER BY created_at').all()).results;
+async function memberCodeRevoke(db, k, a) {
+  await db.batch([db.prepare('UPDATE rfas_member_codes SET active = 0 WHERE code_hash = ?').bind(String(a.id ?? '')), await audit(db, k, 'member_code_revoke', String(a.id ?? '').slice(0, 12))]);
+  return null;
+}
+
 /* ---------- peta fungsi ---------- */
 const PUBLIC = {
   rfas_game_config: (c, db) => gameConfig(db),
   rfas_game_start: (c, db, a) => gameStart(c, db, a),
   rfas_game_finish: (c, db, a) => gameFinish(c, db, a),
   rfas_stock_state: (c, db) => stockState(c, db),
+  rfas_member_news: (c, db, a) => memberNews(c, db, a),
+  rfas_member_news_add: (c, db, a) => memberNewsAdd(c, db, a),
   rfas_loans: (c, db) => loanList(c, db),
   rfas_market: (c, db) => marketRows(db),
   rfas_public_economy: (c, db) => publicEconomy(c, db),
@@ -922,6 +947,9 @@ const ADMIN = {
   rfas_game_config_save: (c, db, k, a) => gameConfigSave(db, k, a),
   rfas_stock_price: (c, db, k, a) => priceSave(db, k, a),
   rfas_stock_trade: (c, db, k, a) => trade(c, db, k, a),
+  rfas_member_code_add: (c, db, k, a) => memberCodeAdd(db, k, a),
+  rfas_member_code_list: (c, db) => memberCodeList(db),
+  rfas_member_code_revoke: (c, db, k, a) => memberCodeRevoke(db, k, a),
   rfas_loan_save: (c, db, k, a) => loanSave(c, db, k, a),
   rfas_market_save: (c, db, k, a) => marketSave(db, k, a),
   rfas_logout: async (c, db, k, a) => { await db.prepare('DELETE FROM rfas_sessions WHERE token_hash = ?').bind(await sha256hex(String(a.p_token ?? ''))).run(); return null; },
