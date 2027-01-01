@@ -1,0 +1,51 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bursa Kekaisaran — Requorion</title>
+<link rel="icon" href="../assets/images/logo.png"><link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#070d1a;--card:#101b30;--line:#26375a;--tx:#eef2fb;--mu:#8d9bb8;--gold:#e5c16c;--up:#4fd6a0;--dn:#ff6b7d}
+*{box-sizing:border-box;margin:0}body{background:radial-gradient(120% 420px at 50% -80px,#1b2d55,var(--bg)) no-repeat var(--bg);color:var(--tx);font:14px Inter,system-ui,sans-serif;max-width:720px;margin:auto;padding:16px}
+header{display:flex;gap:12px;align-items:center}header img{width:42px}h1{font:700 18px Cinzel,serif;color:var(--gold)}small,.mu{color:var(--mu)}a{color:var(--gold)}
+.tape{overflow:hidden;white-space:nowrap;border-block:1px solid var(--line);padding:8px 0;margin:12px 0}.tape div{display:inline-block;animation:run 25s linear infinite}.tape span{margin-right:24px}@keyframes run{from{transform:translateX(100vw)}to{transform:translateX(-100%)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px;overflow-x:auto}.big{font:700 34px Cinzel,serif}
+nav{display:flex;gap:8px;margin-bottom:12px}button{flex:1;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--tx);font:600 13px Inter,sans-serif;cursor:pointer}button.on{background:var(--gold);color:#1a1300;border-color:var(--gold)}
+table{width:100%;border-collapse:collapse}td{padding:10px 4px;border-top:1px solid var(--line)}td:last-child{text-align:right}tr[data-i]{cursor:pointer}tr.on{background:#1c2b4a}
+.up{color:var(--up)}.dn{color:var(--dn)}svg{width:100%;height:140px;display:block}td svg{width:70px;height:28px}
+</style></head><body>
+<header><a href="../index.html"><img src="../assets/images/logo.png" alt="Beranda"></a><div><h1>Bursa Kekaisaran Requorion</h1><small id="per">Memuat data…</small></div></header>
+<div class="tape"><div id="tape"></div></div>
+<section class="card"><small id="name"></small><div class="big" id="val">—</div><div id="chg"></div><div id="chart"></div></section>
+<nav><button data-t="saham" class="on">Saham</button><button data-t="kurs">Kurs</button><button data-t="trx">Transaksi</button></nav>
+<section class="card" id="list"></section>
+<p class="mu">Grafik hanya bergerak bila ada data baru dari admin atau transaksi. <a href="ekonomi.html">Ekonomi federasi</a></p>
+<script src="../assets/js/util.js"></script><script src="../assets/js/rfas-data.js"></script>
+<script>
+(()=>{
+const $=s=>document.querySelector(s),f=n=>n.toLocaleString('id-ID',{minimumFractionDigits:2,maximumFractionDigits:2});
+const e=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const last=h=>h.at(-1),delta=h=>h.length>1?(last(h)/h.at(-2)-1)*100:0,cls=d=>d>0?'up':d<0?'dn':'mu';
+const pct=d=>`<span class="${cls(d)}">${d>0?'▲ +':d<0?'▼ ':''}${f(d)}%</span>`;
+function line(h){const v=h.length>1?h:[h[0],h[0]],lo=Math.min(...v),r=Math.max(...v)-lo;
+ const p=v.map((x,i)=>(i/(v.length-1)*300).toFixed(1)+','+(r?95-(x-lo)/r*90:50).toFixed(1)).join(' ');
+ const c=last(v)>v[0]?'#4fd6a0':last(v)<v[0]?'#ff6b7d':'#e5c16c';
+ return `<svg viewBox="0 0 300 100" preserveAspectRatio="none"><polyline points="${p}" fill="none" stroke="${c}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`}
+let ix,stocks=[],kurs=[],st,tab='saham',sel=null;
+function draw(){
+ const rows=tab==='kurs'?kurs:stocks,s=sel===null?ix:rows[sel];
+ $('#name').textContent=s.n;$('#val').textContent=f(last(s.h));$('#chg').innerHTML=pct(delta(s.h));$('#chart').innerHTML=line(s.h);
+ if(tab==='trx'){$('#list').innerHTML=st.trades.length?'<table>'+st.trades.slice(0,20).map(t=>`<tr><td>${e(t.country)}<br><small>${e(t.company)}</small></td><td class="${t.side==='buy'?'up':'dn'}">${t.side==='buy'?'Beli':'Jual'} ${t.qty}</td><td>${f(t.price)} TE</td></tr>`).join('')+'</table>':'<p class="mu">Belum ada transaksi.</p>';return}
+ $('#list').innerHTML=rows.length?'<table>'+rows.map((r,i)=>`<tr data-i="${i}" class="${i===sel?'on':''}"><td>${e(r.n)}</td><td>${line(r.h)}</td><td><b>${f(last(r.h))}</b><br>${pct(delta(r.h))}</td></tr>`).join('')+'</table>':'<p class="mu">Belum ada data.</p>';
+}
+Promise.all([Rfas.rpc('rfas_market',{},8000),Rfas.rpc('rfas_stock_state',{},8000)]).then(([m,s])=>{
+ st=s;const l=last(m);
+ ix={n:'IHSR · Indeks Saham Requorion',h:[1000,...s.chart.map(x=>x.v)]};
+ stocks=s.stocks.map(c=>{const t=s.trades.filter(x=>x.company===c.name).reverse().map(x=>x.price);return{n:c.name,h:[...t,c.price]}});
+ const idx=k=>m.reduce((a,p)=>[...a,last(a)*(1+p.tael[k]/100)],[100]);
+ if(l)kurs=[{n:'Tael Emas (indeks, awal 100)',h:idx('gold')},{n:'Tael Perak (indeks, awal 100)',h:idx('silver')},
+  ...l.currencies.map(c=>({n:c.name+' per 1 Tael Emas',h:m.flatMap(p=>p.currencies.filter(x=>x.name===c.name).map(x=>x.fx))}))];
+ $('#per').textContent=l?'Periode '+l.period:'Data pasar belum diterbitkan';
+ $('#tape').innerHTML=[ix,...stocks,...kurs].map(x=>`<span>${e(x.n)} <b>${f(last(x.h))}</b> ${pct(delta(x.h))}</span>`).join('');
+ draw();
+ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;sel=null;document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));draw()});
+ $('#list').onclick=ev=>{const r=ev.target.closest('tr[data-i]');if(r){sel=+r.dataset.i;draw()}};
+}).catch(()=>{$('#per').textContent='Data pasar belum bisa dimuat. Coba muat ulang.'});
+})();
+</script></body></html>
