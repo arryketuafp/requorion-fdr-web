@@ -804,14 +804,17 @@ async function gameConfigSave(db, k, a) {
 
 /* ---------- jual beli saham (diproses admin) ---------- */
 const MIN_PRICE = 20, MAX_LOT = 1000, FEE = 0.01;
-/* peristiwa IHSR berurutan: tiap periode dipakai revisi terbarunya pada waktu terbit pertama; tiap transaksi mengalikan indeks */
+/* riwayat IHSR: satu titik untuk setiap data yang dimasukkan (terbitan, revisi, atau transaksi).
+   Revisi periode yang sama menggantikan perubahan lamanya, bukan menumpuk. */
 async function marketEvents(db) {
-  const rows = await marketRows(db);
-  const first = new Map((await db.prepare('SELECT period, MIN(at) at FROM rfas_market GROUP BY period').all()).results.map(r => [r.period, r.at]));
+  const pubs = (await db.prepare('SELECT period, at, data FROM rfas_market ORDER BY id').all()).results;
   const trades = (await db.prepare('SELECT at, factor FROM rfas_trades ORDER BY id').all()).results;
-  const ev = [...rows.map(r => ({ at: first.get(r.period), pub: 1 + r.change / 100 })), ...trades].sort((a, b) => a.at - b.at);
-  let v = 1000;
-  return ev.map(x => { v = money(v * (x.pub ?? x.factor)); return { at: x.at, v }; });
+  const ev = [...pubs.map(r => ({ at: r.at, period: r.period, f: 1 + JSON.parse(r.data).change / 100 })), ...trades.map(t => ({ at: t.at, f: t.factor }))].sort((a, b) => a.at - b.at);
+  const applied = new Map(); let v = 1000;
+  return ev.map(x => {
+    if (x.period) { v *= x.f / (applied.get(x.period) || 1); applied.set(x.period, x.f); } else v *= x.factor ?? x.f;
+    return { at: x.at, v: money(v) };
+  });
 }
 async function indexBefore(db, period) { // nilai indeks tepat sebelum periode ini pertama kali terbit
   const f = await db.prepare('SELECT MIN(at) at FROM rfas_market WHERE period = ?').bind(period).first();

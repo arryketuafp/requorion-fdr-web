@@ -7,25 +7,17 @@
   const pct = n => `<span class="${tone(n)}">${n > 0 ? '▲ +' : n < 0 ? '▼ ' : ''}${f(n)}%</span>`;
   const eco = box.closest('main') && !location.pathname.includes('/pages/') ? '<p class="center"><a class="btn ghost" href="pages/ekonomi.html">Lihat ekonomi federasi</a></p>' : '';
   const day = t => new Date(t).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short' });
-  /* Grafik 90 hari. Titik nyata = terbitan dan transaksi; goyangan harian di antaranya hanya simulasi (tetap sama tiap dibuka). */
+  /* Grafik murni dari data: titik awal 1000, lalu satu titik per data yang dimasukkan. Jarak antartitik sama, tanpa sumbu waktu. */
   function chart(ev) {
-    const D = 864e5, now = Date.now(), from = Math.max(now - 90 * D, (ev.length ? ev[0].at : now) - 30 * D);
-    const real = [{ at: from, v: ([...ev].reverse().find(x => x.at <= from) || { v: 1000 }).v }, ...ev.filter(x => x.at > from)];
-    real.push({ at: Math.max(now, real.at(-1).at + 1), v: real.at(-1).v });
-    const noise = n => { const x = Math.sin(n * 12.9898) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; };
-    const pts = [];
-    for (let i = 0; i < real.length - 1; i++) {
-      const a = real[i], b = real[i + 1]; pts.push(a);
-      for (let t = a.at + D / 2; t < b.at; t += D / 2) { const q = (t - a.at) / (b.at - a.at); pts.push({ at: t, v: (a.v + (b.v - a.v) * q) * (1 + noise(Math.floor(t / (D / 2))) * .006 * Math.min(1, q * 8, (1 - q) * 8)) }); }
-    }
-    pts.push(real.at(-1));
-    const vs = pts.map(p => p.v), pad = (Math.max(...vs) - Math.min(...vs)) * .1 || 5, lo = Math.min(...vs) - pad, hi = Math.max(...vs) + pad;
-    const W = 640, H = 300, L = 56, R = 10, T = 10, B = 26, x = t => L + (t - from) / (pts.at(-1).at - from) * (W - L - R), y = v => T + (hi - v) / (hi - lo) * (H - T - B);
-    const col = vs.at(-1) > vs[0] ? '#6fe0a8' : vs.at(-1) < vs[0] ? '#ff8a8a' : '#9aa3b5', line = pts.map(p => x(p.at).toFixed(1) + ',' + y(p.v).toFixed(1)).join(' ');
+    const vs = [1000, ...ev.map(x => x.v)].slice(-60);
+    if (vs.length === 1) vs.push(vs[0]);
+    const pad = (Math.max(...vs) - Math.min(...vs)) * .1 || 5, lo = Math.min(...vs) - pad, hi = Math.max(...vs) + pad;
+    const W = 640, H = 280, L = 64, R = 10, T = 12, B = 12, x = i => L + i / (vs.length - 1) * (W - L - R), y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+    const col = vs.at(-1) > vs[0] ? '#6fe0a8' : vs.at(-1) < vs[0] ? '#ff8a8a' : '#9aa3b5', line = vs.map((v, i) => x(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' ');
     let g = '';
-    for (let i = 0; i <= 4; i++) { const v = lo + (hi - lo) * i / 4; g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#9aa3b5" stroke-opacity=".2"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v.toLocaleString('id-ID', { maximumFractionDigits: 0 })}</text>`; }
-    for (let i = 0; i <= 3; i++) { const t = from + (pts.at(-1).at - from) * i / 3; g += `<text x="${x(t)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === 3 ? 'end' : 'middle'}">${day(t)}</text>`; }
-    return `<svg class="ihsr" viewBox="0 0 ${W} ${H}" role="img" aria-label="Grafik IHSR" fill="#9aa3b5" font-size="18">${g}<polygon points="${L},${H - B} ${line} ${W - R},${H - B}" fill="${col}" fill-opacity=".12"/><polyline points="${line}" fill="none" stroke="${col}" stroke-width="1.8" stroke-linejoin="round"/></svg><p class="muted"><small>Titik utama: terbitan IHSR dan transaksi. Goyangan harian di antaranya adalah simulasi.</small></p>`;
+    for (let i = 0; i <= 4; i++) { const v = lo + (hi - lo) * i / 4; g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#9aa3b5" stroke-opacity=".2"/><text x="${L - 6}" y="${y(v) + 6}" text-anchor="end">${v.toLocaleString('id-ID', { maximumFractionDigits: 0 })}</text>`; }
+    const dots = vs.length <= 30 ? vs.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="${col}"><title>${f(v)}</title></circle>`).join('') : '';
+    return `<svg class="ihsr" viewBox="0 0 ${W} ${H}" role="img" aria-label="Grafik IHSR" fill="#9aa3b5" font-size="18">${g}<polygon points="${L},${H - B} ${line} ${W - R},${H - B}" fill="${col}" fill-opacity=".12"/><polyline points="${line}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>${dots}</svg><p class="muted"><small>Setiap titik adalah satu data yang dimasukkan.</small></p>`;
   }
   const card = (t, v, d) => `<div>${t}<b>${v}</b>${d}</div>`;
   Promise.all(['rfas_market', 'rfas_loans', 'rfas_stock_state'].map(n => Rfas.rpc(n, {}, 8000).catch(() => null))).then(([rows, loans, st]) => {
