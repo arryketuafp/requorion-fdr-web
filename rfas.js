@@ -187,7 +187,7 @@
       <label>Tanggal tampil<input data-f="date_label" maxlength="40" value="${e(todayWIB())}"></label>
       <label>Penulis<input data-f="author" maxlength="120" value="${e(S.me.name || '')}"></label></div>
       <label class="adm-row" style="text-transform:none;letter-spacing:0;font-family:inherit;font-size:.92rem;color:var(--silver)"><input type="checkbox" data-f="featured" style="width:auto"> Hotline — tampil di pita berita kilat di beranda</label>
-      <p class="hint" id="n-arch-hint" hidden>Kategori ini masuk ke <b>Arsip Kekaisaran</b> (bagian setelah Mini Games) dan tidak tampil di halaman berita.</p>
+      <p class="hint" id="n-arch-hint" hidden>Kategori ini masuk ke <b>Arsip Kekaisaran</b> (bagian setelah Arcade Hub) dan tidak tampil di halaman berita.</p>
       <div class="adm-tabs"><button type="button" data-act="ed-lang" data-v="id" class="on">Bahasa Indonesia</button><button type="button" data-act="ed-lang" data-v="en">English (opsional)</button></div>
       <div id="ed-id" class="adm-form">${L('id', 'Tulis isi berita. *teks tebal*  `kode`  — baris baru dipertahankan.')}</div>
       <div id="ed-en" class="adm-form" hidden>${L('en', 'Optional. If empty, English readers see the Indonesian text.')}</div>

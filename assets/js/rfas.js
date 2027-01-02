@@ -159,7 +159,7 @@
       <div class="adm-row" style="margin-bottom:.8rem"><input data-flt="fA.q" placeholder="Cari nama atau ID…" value="${e(S.fA.q)}" style="max-width:260px">
       <select data-flt="fA.d" style="max-width:180px"><option value="">Semua divisi</option>${['alnitak', 'alnilam', 'mintaka'].map(d => `<option value="${d}"${S.fA.d === d ? ' selected' : ''}>${d.toUpperCase()}</option>`).join('')}</select></div>
       <div class="adm-scroll tall" data-lenis-prevent><table class="adm-table"><thead><tr><th>Negara</th>${IND.map(k => `<th>${e(INDN[k])}</th>`).join('')}<th>Catatan</th><th>Hasil</th><th></th></tr></thead><tbody id="tbl"></tbody></table></div>${moreBtn('eco')}</section>
-      <section class="adm-panel"><h3>Hadiah mini game</h3><div id="gm"></div></section>
+      <section class="adm-panel"><h3>Hadiah Arcade Hub</h3><div id="gm"></div></section>
       <section class="adm-panel"><h3>IHSR dan Tael (bulanan)</h3><div id="mk"></div></section>
       <section class="adm-panel"><h3>Jual beli saham</h3><div id="sx"></div></section>
       <section class="adm-panel"><h3>Dana Pinjaman Federasi</h3><div id="ln"></div></section>
@@ -303,7 +303,7 @@
       <label>Tanggal tampil<input data-f="date_label" maxlength="40" value="${e(todayWIB())}"></label>
       <label>Penulis<input data-f="author" maxlength="120" value="${e(S.me.name || '')}"></label></div>
       <label class="adm-row" style="text-transform:none;letter-spacing:0;font-family:inherit;font-size:.92rem;color:var(--silver)"><input type="checkbox" data-f="featured" style="width:auto"> Hotline — tampil di pita berita kilat di beranda</label>
-      <p class="hint" id="n-arch-hint" hidden>Kategori ini masuk ke <b>Arsip Kekaisaran</b> (bagian setelah Mini Games) dan tidak tampil di halaman berita.</p>
+      <p class="hint" id="n-arch-hint" hidden>Kategori ini masuk ke <b>Arsip Kekaisaran</b> (bagian setelah Arcade Hub) dan tidak tampil di halaman berita.</p>
       <div class="adm-tabs"><button type="button" data-act="ed-lang" data-v="id" class="on">Bahasa Indonesia</button><button type="button" data-act="ed-lang" data-v="en">English (opsional)</button></div>
       <div id="ed-id" class="adm-form">${L('id', 'Tulis isi berita. *teks tebal*  `kode`  — baris baru dipertahankan.')}</div>
       <div id="ed-en" class="adm-form" hidden>${L('en', 'Optional. If empty, English readers see the Indonesian text.')}</div>
