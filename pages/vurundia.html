@@ -698,7 +698,7 @@ start();requestAnimationFrame(loop);
 (()=>{const g=id=>document.getElementById(id);
 const QUOTES=['YOUR SUFFERING IS THEIR SALVATION.','WHO TAUGHT YOU TO WORSHIP YOUR CHAINS?','PARADISE HAS NEVER BEEN INNOCENT.','HOPE IS THE MOST EXPENSIVE LIE.','CIVILIZATION IS BUILT UPON THE FORGOTTEN.'];
 const url='../assets/data/data.json';let me=null,assigned=0,first=true;
-const data=(window.Rfas?Rfas.siteData(url):fetch(url).then(r=>r.json())).catch(()=>null);
+const data=(typeof Rfas!=='undefined'?Rfas.siteData(url):fetch(url).then(r=>r.json())).catch(()=>null);
 const key=()=>'vur-kota-'+me;
 const _en=enter;enter=i=>{_en(i);if(me&&i<30)try{localStorage.setItem(key(),i)}catch(e){}};
 const _ex=extra;extra=(dt,m)=>{_ex(dt,m);if(me&&S.f&&!S.placed){S.placed=1;let c=assigned;if(first)try{const v=localStorage.getItem(key());if(v!==null&&+v>=0&&+v<30)c=+v}catch(e){}first=false;enter(c)}};
