@@ -1,4 +1,4 @@
-<!doctype html><html lang="id"><head><meta charset="utf-8">
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <title>Vurundia: The Celestial Devide</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
@@ -720,15 +720,21 @@ body:not(.touch) .stick,body:not(.touch) #menu{display:none}
 body.touch #act{left:160px;right:160px}body.touch #box{z-index:20;max-height:80%}
 body.touch:not(.menu) button[style*=fixed]:not(#menu){display:none}
 #rotate{position:fixed;inset:0;z-index:100;background:#120c1c;color:#fff;display:none;place-items:center;text-align:center;padding:30px;font:20px Georgia}
-@media(orientation:portrait) and (pointer:coarse){#rotate{display:grid}}</style>
+#rotate.on{display:grid}#rotate button{margin-top:18px;padding:16px 28px;font:20px Georgia;background:#f3e3c3;color:#241a2e}</style>
 <div class="stick" id="jl"><b>LIHAT</b><i></i></div><div class="stick" id="jr"><b>GERAK</b><i></i></div>
 <button id="menu" style="position:fixed;right:10px;top:calc(env(safe-area-inset-top,0px) + 44px);z-index:6">☰ Menu</button>
-<div id="rotate">Putar HP atau tablet ke posisi horizontal untuk bermain.<br>(Matikan kunci rotasi layar.)</div>
+<div id="rotate"><div><b>VURUNDIA: THE CELESTIAL DEVIDE</b><br><button id="start">Ketuk untuk mulai</button><p id="rmsg"></p></div></div>
 <script>
 (()=>{const g=id=>document.getElementById(id),touch=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0&&innerWidth<1400;
 if(!touch)return;document.body.classList.add('touch');
 g('menu').onclick=()=>document.body.classList.toggle('menu');
-g('go').addEventListener('click',async()=>{try{await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape')}catch(e){}});
+const root=document.documentElement,req=root.requestFullscreen||root.webkitRequestFullscreen,isFull=()=>document.fullscreenElement||document.webkitFullscreenElement,port=matchMedia('(orientation: portrait)');
+let tried=false;
+const check=()=>g('rotate').classList.toggle('on',port.matches||(!!req&&!isFull()&&!tried));
+g('start').onclick=async()=>{try{if(req&&!isFull())await req.call(root,{navigationUI:'hide'});await screen.orientation.lock('landscape')}catch(e){g('rmsg').textContent='Browser ini tidak bisa memutar otomatis. Buka di Chrome, atau putar HP secara manual.'}tried=true;check()};
+const onfs=()=>{if(!isFull())tried=false;check()};
+document.addEventListener('fullscreenchange',onfs);document.addEventListener('webkitfullscreenchange',onfs);
+addEventListener('resize',check);addEventListener('orientationchange',check);check();
 const look={x:0,y:0},walk={x:0,y:0};
 function stick(id,v,on){const el=g(id),knob=el.querySelector('i');let pid=null;
  const set=(x,y)=>{v.x=x;v.y=y;knob.style.transform=`translate(${x*37}px,${y*37}px)`;on&&on()};
