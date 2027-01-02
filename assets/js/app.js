@@ -19,11 +19,13 @@ function gallery(){const g=$('#gal'),it=(D&&D.gallery)||[];g.innerHTML=it.map(x=
 (function(){const g=$('#gal');if(!g)return;const mv=k=>g.scrollBy({left:k*g.clientWidth*.8,behavior:'smooth'});$('#gp').onclick=()=>mv(-1);$('#gn').onclick=()=>mv(1);
 g.addEventListener('scroll',()=>{const c=g.scrollLeft+g.clientWidth/2,f=[...g.children];if(!f.length)return;let b=0,m=1e9;f.forEach((e,i)=>{const d=Math.abs(e.offsetLeft+e.offsetWidth/2-c);if(d<m){m=d;b=i}});$('#gc').textContent=`${b+1} / ${f.length}`});
 g.addEventListener('keydown',e=>{if(e.key==='ArrowRight')mv(1);if(e.key==='ArrowLeft')mv(-1)})})();
+const seenId=k=>{try{return !!k&&localStorage.getItem('rqid:'+k)==='1'}catch(e){return false}};
+addEventListener('pageshow',e=>{if(e.persisted)states()});
 function states(){const q=$('#qs').value.toLowerCase(),t=T[L],id=L==='id',nf=n=>typeof n==='number'?n.toLocaleString(id?'id-ID':'en-US'):n;
 const nb=s=>{const c=D.news.filter(n=>n.country===s.name).length;return c?`<button class="nbtn" data-ci="${D.states.indexOf(s)}">${t.newsb} (${c})</button>`:''};
 const list=D.states.filter(s=>(F==='all'||s.div===F)&&JSON.stringify(s).toLowerCase().includes(q));$('#cnt').textContent=`${list.length} / ${D.states.length} ${id?'negara':'states'} · ${id?'populasi +':'population +'}${nf(D.growth.perYear)} ${id?'per tahun Requorion':'per Requorion year'}`;
 $('#fl').innerHTML=['all',...Object.keys(COL)].map(k=>`<button data-f="${k}" class="${k===F?'on':''}">${k==='all'?(id?'SEMUA':'ALL'):k.toUpperCase()}</button>`).join('');
-$('#cards').innerHTML=list.map(s=>`<div class="card" style="--c:${COL[s.div]}"><h4>${s.name}</h4><dl><dt>${t.leader}</dt><dd>${s.leader}</dd><dt>${s.popType?t.mil:t.pop}</dt><dd>${nf(popOf(s))}</dd><dt>${t.race}</dt><dd>${s.race}</dd><dt>${t.div}</dt><dd>${s.div.toUpperCase()}</dd></dl>${nb(s)}<a class="nbtn" href="pages/tulis.html?c=${encodeURIComponent(s.name)}">${id?'Tulis berita':'Write news'}</a><a class="nbtn" href="pages/negara.html?n=${Slug.of(s,D.states)}">${t.page}</a></div>`).join('')}
+$('#cards').innerHTML=list.map(s=>`<div class="card" style="--c:${COL[s.div]}"><h4>${s.name}</h4><dl>${seenId(s.id)?`<dt>${id?'ID Negara':'Country ID'}</dt><dd>${s.id}</dd>`:''}<dt>${t.leader}</dt><dd>${s.leader}</dd><dt>${s.popType?t.mil:t.pop}</dt><dd>${nf(popOf(s))}</dd><dt>${t.race}</dt><dd>${s.race}</dd><dt>${t.div}</dt><dd>${s.div.toUpperCase()}</dd></dl>${nb(s)}<a class="nbtn" href="pages/tulis.html?c=${encodeURIComponent(s.name)}">${id?'Tulis berita':'Write news'}</a><a class="nbtn" href="pages/negara.html?n=${Slug.of(s,D.states)}">${t.page}</a></div>`).join('')}
 document.addEventListener('click',e=>{if(e.target.dataset.f){F=e.target.dataset.f;states()}});
 let NF='all',NC='all',NP=6;
 function news(){const t=T[L],id=L==='id',q=$('#nq').value.toLowerCase(),nc=$('#nc');
